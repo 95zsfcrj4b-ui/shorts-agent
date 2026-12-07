@@ -55,6 +55,11 @@ def review_keyboard(video_id: str) -> str:
 
 def review_caption(video_id: str, meta: dict) -> str:
     yt, ig = meta["youtube"], meta["instagram"]
+    if meta.get("kind") == "clip":
+        s, e = meta["source_range"]
+        return (f"✂️ CLIP {video_id} for '{meta['campaign']}' ({meta['duration']}s, score {meta['score']}/10)\n"
+                f"From {s:.0f}s-{e:.0f}s of the source.\n\nHook: {meta['hook']}\nTitle: {yt['title']}\n\n"
+                f"Caption: {ig['caption'][:400]}\n\nWhy: {meta['why'][:200]}")[:1024]
     return (f"🎬 {video_id} ({meta['duration']}s)\n\n"
             f"YT title: {yt['title']}\n\n"
             f"IG caption: {ig['caption'][:350]}\n\n"

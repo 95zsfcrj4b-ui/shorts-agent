@@ -21,6 +21,11 @@ def summary_text() -> str:
     lines.append(f"Approved, queued to post: {len(approved)}")
     if failed:
         lines.append(f"Failed in the last 7 days: {failed} (see logs/agent.log)")
+    clips_pending = [r for r in pending if (r["kind"] or "") == "clip"]
+    if clips_pending:
+        lines.append(f"(of which clips: {len(clips_pending)})")
+    earned = db.payouts_since(week_ago)
+    lines.append(f"Clipping payouts logged, last 7 days: ${earned:.2f}")
     lines.append(f"Costs, last 7 days: ${total:.2f}")
     lines += [f"  • {r['service']}: ${r['usd']:.2f}" for r in costs]
     return "\n".join(lines)

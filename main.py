@@ -8,6 +8,11 @@
   python main.py produce --demo      # offline test video (no API keys needed)
   python main.py bot                 # run the Telegram review bot (keeps running)
   python main.py summary             # send the daily summary to Telegram
+
+  Clipping (paid clipping campaigns):
+  python main.py clip-add CAMPAIGN_ID FILE_OR_LINK   # add a source video (file, direct link, Drive link)
+  python main.py clip                # clip everything new (also checks data/clip_inbox/<campaign>/)
+  python main.py payout 12.50 CAMPAIGN_ID            # record money received, for reports
 """
 from __future__ import annotations
 
@@ -79,6 +84,29 @@ def cmd_summary(_args) -> int:
     return 0
 
 
+def cmd_clip_add(args) -> int:
+    from agent.clipping import ingest, process_source
+    sid = ingest(args.campaign, args.ref)
+    print(f"Added source #{sid}. Clipping now...")
+    made = process_source(sid)
+    print(f"Made {len(made)} clips: {', '.join(made) or '-'}")
+    return 0
+
+
+def cmd_clip(_args) -> int:
+    from agent.clipping import run_inbox
+    made = run_inbox()
+    print(f"Made {len(made)} clips: {', '.join(made) or '-'}")
+    return 0
+
+
+def cmd_payout(args) -> int:
+    from agent import db
+    db.add_payout(args.usd, args.campaign, args.note or "")
+    print(f"Recorded ${args.usd:.2f}" + (f" for {args.campaign}" if args.campaign else ""))
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="Shorts Agent")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -90,6 +118,16 @@ def main() -> int:
     pr.set_defaults(fn=cmd_produce)
     sub.add_parser("bot").set_defaults(fn=cmd_bot)
     sub.add_parser("summary").set_defaults(fn=cmd_summary)
+    ca = sub.add_parser("clip-add")
+    ca.add_argument("campaign")
+    ca.add_argument("ref")
+    ca.set_defaults(fn=cmd_clip_add)
+    sub.add_parser("clip").set_defaults(fn=cmd_clip)
+    po = sub.add_parser("payout")
+    po.add_argument("usd", type=float)
+    po.add_argument("campaign", nargs="?")
+    po.add_argument("--note")
+    po.set_defaults(fn=cmd_payout)
     args = p.parse_args()
     try:
         return args.fn(args)

@@ -80,6 +80,21 @@ CREATE TABLE IF NOT EXISTS stock_usage (
     video_id TEXT,
     used_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS clip_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    campaign TEXT NOT NULL,
+    ref TEXT NOT NULL,              -- original file name or URL
+    path TEXT NOT NULL,             -- local copy
+    added_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new'   -- new | done | failed
+);
+CREATE TABLE IF NOT EXISTS payouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    campaign TEXT,
+    usd REAL NOT NULL,
+    note TEXT
+);
 CREATE TABLE IF NOT EXISTS kv (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -98,11 +113,23 @@ def connect():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     try:
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+_VIDEO_EXTRA_COLS = {"kind": "TEXT DEFAULT 'original'", "campaign": "TEXT", "source_id": "INTEGER",
+                     "clip_start": "REAL", "clip_end": "REAL"}
+
+
+def _migrate(conn) -> None:
+    have = {r[1] for r in conn.execute("PRAGMA table_info(videos)")}
+    for col, typ in _VIDEO_EXTRA_COLS.items():
+        if col not in have:
+            conn.execute(f"ALTER TABLE videos ADD COLUMN {col} {typ}")
 
 
 # ---------- ideas ----------
@@ -131,7 +158,8 @@ def all_titles_and_subjects(limit: int = 300) -> list[sqlite3.Row]:
         return c.execute(
             """SELECT title, subject, created_at, 'idea' AS kind FROM ideas
                UNION ALL
-               SELECT title, subject, created_at, 'video' AS kind FROM videos WHERE title IS NOT NULL
+               SELECT title, subject, created_at, 'video' AS kind FROM videos
+               WHERE title IS NOT NULL AND kind='original'
                ORDER BY created_at DESC LIMIT ?""", (limit,)).fetchall()
 
 
@@ -168,14 +196,14 @@ def videos_with_status(status: str) -> list[sqlite3.Row]:
 
 def recent_scripts(limit: int = 100) -> list[str]:
     with connect() as c:
-        rows = c.execute("SELECT script_text FROM videos WHERE script_text IS NOT NULL "
+        rows = c.execute("SELECT script_text FROM videos WHERE script_text IS NOT NULL AND kind='original' "
                          "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
         return [r["script_text"] for r in rows]
 
 
 def recent_variants(limit: int = 12) -> list[sqlite3.Row]:
     with connect() as c:
-        return c.execute("SELECT format, hook_style FROM videos WHERE status!='failed' "
+        return c.execute("SELECT format, hook_style FROM videos WHERE status!='failed' AND kind='original' "
                          "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
 
 
@@ -235,3 +263,48 @@ def kv_set(key: str, value: str | None) -> None:
         else:
             c.execute("INSERT INTO kv(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                       (key, value))
+
+
+# ---------- clipping ----------
+
+def add_clip_source(campaign: str, ref: str, path: str) -> int:
+    with connect() as c:
+        row = c.execute("SELECT id FROM clip_sources WHERE campaign=? AND ref=?", (campaign, ref)).fetchone()
+        if row:
+            return row["id"]
+        return c.execute("INSERT INTO clip_sources(campaign,ref,path,added_at) VALUES(?,?,?,?)",
+                         (campaign, ref, path, now_iso())).lastrowid
+
+
+def get_clip_source(source_id: int):
+    with connect() as c:
+        return c.execute("SELECT * FROM clip_sources WHERE id=?", (source_id,)).fetchone()
+
+
+def set_clip_source_status(source_id: int, status: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE clip_sources SET status=? WHERE id=?", (status, source_id))
+
+
+def clipped_ranges(source_id: int) -> list[tuple[float, float]]:
+    with connect() as c:
+        rows = c.execute("SELECT clip_start, clip_end FROM videos WHERE source_id=? AND status!='failed'",
+                         (source_id,)).fetchall()
+        return [(r["clip_start"], r["clip_end"]) for r in rows]
+
+
+def create_clip_video(video_id: str, campaign: str, source_id: int, start: float, end: float, title: str) -> None:
+    with connect() as c:
+        c.execute("INSERT INTO videos(id,created_at,status,kind,campaign,source_id,clip_start,clip_end,subject,title) "
+                  "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  (video_id, now_iso(), "producing", "clip", campaign, source_id, start, end, campaign, title))
+
+
+def add_payout(usd: float, campaign: str | None = None, note: str = "") -> None:
+    with connect() as c:
+        c.execute("INSERT INTO payouts(at,campaign,usd,note) VALUES(?,?,?,?)", (now_iso(), campaign, usd, note))
+
+
+def payouts_since(iso: str) -> float:
+    with connect() as c:
+        return c.execute("SELECT COALESCE(SUM(usd),0) FROM payouts WHERE at>=?", (iso,)).fetchone()[0]

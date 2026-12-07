@@ -85,6 +85,48 @@ The installer sets up:
 | `visuals.accent` | Highlight colour for captions and numbers |
 | `music.volume` | Background music level under the voice |
 
+## Clipping for paid campaigns (Content Rewards)
+
+This is a second income stream that runs alongside the main channel. Streamers and brands pay per
+1,000 views for clips of their content. The agent finds the best moments in a stream and cuts them into
+vertical clips with captions and a hook title. You approve them in Telegram, just like the main videos.
+
+**Important rules**
+- **Use separate accounts** for clips: a "<Streamer> Clips" YouTube channel and Instagram page. YouTube
+  won't monetize reposted clips even with permission, and mixing them in would put the main channel at risk.
+- **Only use footage the campaign allows.** Use the source files or Drive links the campaign provides, or
+  a VOD you saved with the platform's own download button. The agent refuses YouTube, Twitch, Kick and
+  TikTok links, because downloading from those sites breaks their terms.
+- **Disclose it's paid.** Each clip's caption includes the campaign's disclosure (default `#ad`), and the
+  YouTube upload is marked as paid promotion.
+- **Submitting the link is manual.** As far as I could find, Content Rewards has no public API. After a
+  clip posts (Phase 3), Telegram sends you the link to submit, usually within the campaign's
+  30-minute window. It takes about 1 minute per clip.
+
+**Setting up a campaign (about 5 minutes per campaign)**
+1. At **contentrewards.com**, join a streamer campaign. Read its requirements box.
+2. Copy those requirements into `config.yaml` under `clipping.campaigns`: hashtags, mentions,
+   caption text, minimum and maximum length, pay rate. Set `active: true`.
+3. Choose a layout:
+   - `blur_fill`: the whole stream with a blurred background (safe default);
+   - `split`: the streamer's camera on top and the gameplay below. Set `facecam_box` to where the
+     camera sits in the stream, e.g. `[0.0, 0.0, 0.25, 0.25]` means the top-left quarter;
+   - `center_crop`: for "just chatting" streams where the person fills the frame.
+4. Add source videos either way:
+   - `.venv/bin/python main.py clip-add <campaign-id> "<Google Drive or direct file link>"`, or
+   - upload video files into `data/clip_inbox/<campaign-id>/`. They're picked up every hour.
+5. Each new clip arrives in Telegram with a virality score and the reason it was picked.
+6. When the campaign pays you, record it with `.venv/bin/python main.py payout 25.00 <campaign-id>`.
+   Earnings appear in the summaries.
+
+How it picks moments: the agent transcribes the stream on your server (free) and finds unusually loud
+moments such as shouting or laughing. Claude then picks self-contained moments that start with a
+strong first 2 seconds and include a payoff. It skips anything offensive and never reuses the same
+moment twice. Bad words in captions are masked unless `allow_profanity: true`.
+
+Cost: about $0.05–0.20 of Claude usage per stream, depending on length. A 2-hour stream takes about
+20–40 minutes to transcribe on a small server.
+
 ## Running costs (estimate at 2 videos/day)
 
 | Item | Per video | Per month |

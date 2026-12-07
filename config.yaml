@@ -87,3 +87,36 @@ costs:                                 # used to estimate running costs (USD)
   web_search_per_1k: 10.00
   google_tts_per_mchar: 16.00         # Neural2 voices; first 1M chars/month are free
   elevenlabs_per_kchar: 0.30          # rough; depends on your plan
+
+# ============================================================
+#  CLIPPING (Content Rewards campaigns) - separate "clips" accounts
+#  Only clip content you have permission for: the campaign's own
+#  source files / links. One entry per campaign you join.
+# ============================================================
+clipping:
+  enabled: true
+  clips_per_source: 5               # best moments to cut from each new stream/VOD
+  max_clips_per_day: 6              # across all campaigns (avoid looking spammy)
+  transcribe_model: small.en        # speech-to-text model (tiny.en/base.en/small.en/medium.en)
+  min_score: 6                      # 1-10; Claude's virality score needed to keep a moment
+  campaigns:
+    - id: example-streamer          # short name you choose (letters, numbers, dashes)
+      name: "Example Streamer clipping campaign"
+      active: false                 # set true once you've joined the campaign and filled this in
+      streamer: "ExampleStreamer"
+      cpm_usd: 1.00                 # $ per 1,000 views from the campaign page (for reports)
+      max_payout_views: 100000      # per-clip view cap from the campaign page
+      platforms: [youtube, instagram]
+      min_seconds: 15
+      max_seconds: 59
+      layout: blur_fill             # blur_fill | center_crop | split (facecam on top, game below)
+      facecam_box: [0.0, 0.0, 0.25, 0.25]   # for 'split': x, y, width, height as fractions of the frame
+      caption_y: 1450               # caption height on screen (blur_fill 1450, split 700, center_crop 1250)
+      required_hashtags: []         # copy from campaign requirements, without '#'
+      required_mentions: []         # e.g. ["@examplestreamer"]
+      required_caption_text: ""     # any exact text the campaign wants in the caption
+      disclosure: "#ad"             # added to captions; campaigns are paid promotion
+      on_screen_disclosure: ""      # e.g. "Sponsored clip" if the campaign requires it on screen
+      allow_profanity: false        # false = bleep-style masking in captions
+      submit_window_minutes: 30     # how soon after posting you must submit the link
+      notes: ""                     # anything else from the campaign brief, passed to the clip picker

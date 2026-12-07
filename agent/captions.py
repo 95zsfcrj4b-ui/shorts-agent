@@ -39,7 +39,11 @@ def _clean(t: str) -> str:
     return t.replace("{", "(").replace("}", ")").replace("\\", "/")
 
 
-def build_ass(words: list[Word], out: Path) -> Path:
+def build_ass(words: list[Word], out: Path, y: int = 1210,
+              title: str | None = None, title_seconds: float = 3.0,
+              banner: str | None = None) -> Path:
+    """Write captions. Optional `title` = hook text at the top for the first seconds;
+    optional `banner` = small text shown the whole time (e.g. a sponsorship disclosure)."""
     v = load_config().visuals
     accent = _ass_color(v.accent)
     white = _ass_color(v.text)
@@ -53,6 +57,8 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Cap,{v.font_bold},92,{white},{white},&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,3,5,60,60,0,1
+Style: Title,{v.font_bold},68,{white},{white},&H00000000,&HC8000000,-1,0,0,0,100,100,0,0,3,18,0,8,80,80,0,1
+Style: Banner,{v.font_bold},40,{white},{white},&H00000000,&H96000000,-1,0,0,0,100,100,0,0,3,10,0,8,80,80,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -76,7 +82,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                                  + r"{\c" + white + r"&\fscx100\fscy100}")
                 else:
                     parts.append(word)
-            text = r"{\pos(540,1210)}" + " ".join(parts)
+            text = r"{\pos(540," + str(y) + ")}" + " ".join(parts)
             lines.append(f"Dialogue: 0,{_ts(s)},{_ts(e)},Cap,,0,0,0,,{text}")
+    end_all = words[-1].end if words else 0.0
+    if title:
+        lines.append(f"Dialogue: 1,{_ts(0)},{_ts(title_seconds)},Title,,0,0,0,,"
+                     + r"{\pos(540,250)\fad(0,250)}" + _clean(title))
+    if banner:
+        lines.append(f"Dialogue: 1,{_ts(0)},{_ts(end_all + 2)},Banner,,0,0,0,,"
+                     + r"{\pos(540,140)}" + _clean(banner))
     out.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
     return out
