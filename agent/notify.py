@@ -1,0 +1,76 @@
+"""Telegram messages: review requests, alerts, summaries (official Telegram Bot API)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import requests
+
+from .config import secret
+from .log import get_logger
+from .retry import check_response, retry
+
+log = get_logger(__name__)
+
+
+def _creds():
+    return secret("TELEGRAM_BOT_TOKEN", required=False), secret("TELEGRAM_CHAT_ID", required=False)
+
+
+def configured() -> bool:
+    token, chat = _creds()
+    return bool(token and chat)
+
+
+@retry(attempts=3)
+def _call(method: str, data: dict, files: dict | None = None) -> dict:
+    token, _ = _creds()
+    resp = requests.post(f"https://api.telegram.org/bot{token}/{method}", data=data, files=files, timeout=180)
+    return check_response(resp, f"Telegram {method}").json()
+
+
+def send_text(text: str) -> None:
+    token, chat = _creds()
+    if not (token and chat):
+        log.info("[telegram not configured] %s", text)
+        return
+    try:
+        _call("sendMessage", {"chat_id": chat, "text": text[:4000], "disable_web_page_preview": "true"})
+    except Exception as e:  # noqa: BLE001 - notifications must never crash the pipeline
+        log.error("Telegram send failed: %s", e)
+
+
+def alert(text: str) -> None:
+    log.error("ALERT: %s", text)
+    send_text("⚠️ " + text)
+
+
+def review_keyboard(video_id: str) -> str:
+    return json.dumps({"inline_keyboard": [[
+        {"text": "✅ Approve", "callback_data": f"ap:{video_id}"},
+        {"text": "✏️ Edit", "callback_data": f"ed:{video_id}"},
+        {"text": "❌ Reject", "callback_data": f"rj:{video_id}"},
+    ]]})
+
+
+def review_caption(video_id: str, meta: dict) -> str:
+    yt, ig = meta["youtube"], meta["instagram"]
+    return (f"🎬 {video_id} ({meta['duration']}s)\n\n"
+            f"YT title: {yt['title']}\n\n"
+            f"IG caption: {ig['caption'][:350]}\n\n"
+            f"Sources: {len(meta.get('sources', []))} | Hook: {meta['hook']}")[:1024]
+
+
+def send_review(video_id: str, video: Path, meta: dict) -> None:
+    token, chat = _creds()
+    if not (token and chat):
+        log.info("Telegram not configured - review %s in data/pending/%s", video_id, video_id)
+        return
+    try:
+        with open(video, "rb") as f:
+            _call("sendVideo", {"chat_id": chat, "caption": review_caption(video_id, meta),
+                                "reply_markup": review_keyboard(video_id), "supports_streaming": "true",
+                                "width": 1080, "height": 1920},
+                  files={"video": (video.name, f, "video/mp4")})
+    except Exception as e:  # noqa: BLE001
+        log.error("Could not send review for %s: %s", video_id, e)

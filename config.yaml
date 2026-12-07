@@ -1,0 +1,89 @@
+# ============================================================
+#  Shorts Agent settings. Edit this file to change behaviour.
+#  Secret keys do NOT go here - they go in the .env file.
+# ============================================================
+
+channel:
+  name: "Business Breakdowns"          # rename to your channel's name
+  niche: business_breakdowns
+  niche_description: >
+    Short, punchy breakdowns of the hidden strategy behind everyday businesses,
+    products and prices (e.g. why Costco's hot dog is $1.50, how airlines really
+    make money). Analysis and explanation only - never personal financial,
+    investment, legal or medical advice.
+  audience: "English-speaking adults in the US, UK, Canada and Australia"
+  voice_and_pov: >
+    Curious, confident, slightly contrarian narrator who reveals 'the trick behind
+    the thing'. Plain English, no jargon, concrete numbers, one clear takeaway.
+
+production:
+  videos_per_day: 2                   # how many new videos to make each day
+  min_seconds: 20
+  max_seconds: 45
+  min_words: 55                       # ~20s of speech
+  max_words: 115                      # ~45s of speech
+  # Formats and hook styles are rotated so videos never feel templated.
+  formats:
+    - hidden_strategy                 # "X does Y on purpose. Here's why."
+    - price_breakdown                 # "Where every dollar of your $5 latte goes"
+    - rise_and_fall                   # mini story of a company decision
+    - myth_vs_reality                 # common belief vs what actually happens
+    - the_math                        # simple numbers that explain a business
+    - one_decision                    # one choice that changed a company
+  hook_styles:
+    - shocking_number
+    - question
+    - contrarian_claim
+    - story_open
+    - you_statement
+  avoid_same_company_days: 30         # don't cover the same company again within N days
+  idea_backlog_size: 10               # keep this many fresh ideas ready
+
+review:
+  # Videos wait in data/pending until you approve them in Telegram.
+  daily_summary_time: "09:00"
+
+publishing:                            # used from Phase 3 onward
+  auto_publish: false                 # true = skip approval. Leave false.
+  timezone: "America/New_York"
+  youtube:
+    enabled: true
+    posts_per_day: 1
+    post_times: ["12:30", "19:30"]
+    synthetic_media_disclosure: true  # AI voice -> tick YouTube's "altered or synthetic" label
+    made_for_kids: false
+  instagram:
+    enabled: true
+    posts_per_day: 1
+    post_times: ["11:30", "18:30"]
+
+ai:
+  model: claude-opus-5-5              # Claude model used for ideas, research and scripts
+  research_effort: medium
+  writing_effort: high
+  max_web_searches: 5                 # per research step (each costs ~1 cent)
+
+tts:
+  provider: google                    # google | elevenlabs | espeak (espeak = robotic, testing only)
+  google_voice: en-US-Neural2-D
+  google_speaking_rate: 1.08
+  elevenlabs_voice_id: ""             # paste a voice id from your ElevenLabs voice library
+  elevenlabs_model: eleven_multilingual_v2
+
+visuals:
+  stock_providers: [pexels, pixabay]  # tried in this order
+  font_bold: Inter                    # font family for captions and cards
+  background: "#0E1116"
+  accent: "#FFC531"                   # highlight colour for captions and numbers
+  text: "#FFFFFF"
+
+music:
+  folder: assets/music                # put royalty-free .mp3 files here (see assets/music/README.md)
+  volume: 0.18                        # background level under the voice (0-1)
+
+costs:                                 # used to estimate running costs (USD)
+  claude_input_per_mtok: 4.00
+  claude_output_per_mtok: 20.00
+  web_search_per_1k: 10.00
+  google_tts_per_mchar: 16.00         # Neural2 voices; first 1M chars/month are free
+  elevenlabs_per_kchar: 0.30          # rough; depends on your plan

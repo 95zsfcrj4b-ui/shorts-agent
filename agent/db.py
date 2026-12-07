@@ -1,0 +1,237 @@
+"""SQLite storage: ideas, videos, posts, metrics, costs, insights."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+from .config import PATHS
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS ideas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    title TEXT NOT NULL,
+    subject TEXT NOT NULL,          -- company / product the idea is about
+    angle TEXT NOT NULL,            -- the point of view / takeaway
+    format TEXT NOT NULL,
+    hook_style TEXT NOT NULL,
+    why_now TEXT,
+    status TEXT NOT NULL DEFAULT 'new'   -- new | used | discarded
+);
+CREATE TABLE IF NOT EXISTS videos (
+    id TEXT PRIMARY KEY,
+    idea_id INTEGER,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL,           -- producing | pending_review | approved | rejected | failed | published
+    subject TEXT, format TEXT, hook_style TEXT,
+    title TEXT,
+    hook TEXT,
+    script_text TEXT,
+    script_json TEXT,
+    metadata_json TEXT,
+    duration REAL,
+    word_count INTEGER,
+    folder TEXT,
+    error TEXT,
+    reject_reason TEXT,
+    reviewed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id TEXT NOT NULL,
+    platform TEXT NOT NULL,         -- youtube | instagram
+    platform_video_id TEXT,
+    url TEXT,
+    scheduled_for TEXT,
+    posted_at TEXT,
+    title TEXT,
+    tags TEXT,
+    status TEXT NOT NULL,           -- scheduled | posted | failed
+    error TEXT
+);
+CREATE TABLE IF NOT EXISTS metrics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    collected_at TEXT NOT NULL,
+    views INTEGER, likes INTEGER, comments INTEGER, shares INTEGER,
+    avg_view_seconds REAL, avg_view_pct REAL, followers_gained INTEGER
+);
+CREATE TABLE IF NOT EXISTS costs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    service TEXT NOT NULL,
+    units REAL, unit_label TEXT,
+    usd REAL NOT NULL,
+    video_id TEXT,
+    note TEXT
+);
+CREATE TABLE IF NOT EXISTS insights (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    text TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS stock_usage (
+    provider TEXT NOT NULL,
+    asset_id TEXT NOT NULL,
+    video_id TEXT,
+    used_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS kv (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+"""
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@contextmanager
+def connect():
+    PATHS.ensure()
+    conn = sqlite3.connect(PATHS.db, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.executescript(SCHEMA)
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# ---------- ideas ----------
+
+def add_idea(title, subject, angle, fmt, hook_style, why_now="") -> int:
+    with connect() as c:
+        cur = c.execute(
+            "INSERT INTO ideas(created_at,title,subject,angle,format,hook_style,why_now) VALUES(?,?,?,?,?,?,?)",
+            (now_iso(), title, subject, angle, fmt, hook_style, why_now))
+        return cur.lastrowid
+
+
+def fresh_ideas() -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT * FROM ideas WHERE status='new' ORDER BY id").fetchall()
+
+
+def set_idea_status(idea_id: int, status: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE ideas SET status=? WHERE id=?", (status, idea_id))
+
+
+def all_titles_and_subjects(limit: int = 300) -> list[sqlite3.Row]:
+    """Past ideas and videos, newest first - used to avoid repeats."""
+    with connect() as c:
+        return c.execute(
+            """SELECT title, subject, created_at, 'idea' AS kind FROM ideas
+               UNION ALL
+               SELECT title, subject, created_at, 'video' AS kind FROM videos WHERE title IS NOT NULL
+               ORDER BY created_at DESC LIMIT ?""", (limit,)).fetchall()
+
+
+# ---------- videos ----------
+
+def create_video(video_id: str, idea) -> None:
+    with connect() as c:
+        c.execute(
+            "INSERT INTO videos(id,idea_id,created_at,status,subject,format,hook_style,title) VALUES(?,?,?,?,?,?,?,?)",
+            (video_id, idea["id"], now_iso(), "producing", idea["subject"], idea["format"],
+             idea["hook_style"], idea["title"]))
+
+
+def update_video(video_id: str, **fields) -> None:
+    if not fields:
+        return
+    for k, v in list(fields.items()):
+        if isinstance(v, (dict, list)):
+            fields[k] = json.dumps(v)
+    cols = ", ".join(f"{k}=?" for k in fields)
+    with connect() as c:
+        c.execute(f"UPDATE videos SET {cols} WHERE id=?", (*fields.values(), video_id))
+
+
+def get_video(video_id: str):
+    with connect() as c:
+        return c.execute("SELECT * FROM videos WHERE id=?", (video_id,)).fetchone()
+
+
+def videos_with_status(status: str) -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT * FROM videos WHERE status=? ORDER BY created_at", (status,)).fetchall()
+
+
+def recent_scripts(limit: int = 100) -> list[str]:
+    with connect() as c:
+        rows = c.execute("SELECT script_text FROM videos WHERE script_text IS NOT NULL "
+                         "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return [r["script_text"] for r in rows]
+
+
+def recent_variants(limit: int = 12) -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT format, hook_style FROM videos WHERE status!='failed' "
+                         "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+
+
+def count_videos_today(prefix: str) -> int:
+    with connect() as c:
+        return c.execute("SELECT COUNT(*) FROM videos WHERE id LIKE ?", (prefix + "%",)).fetchone()[0]
+
+
+# ---------- costs ----------
+
+def add_cost(service: str, usd: float, units: float | None = None, unit_label: str = "",
+             video_id: str | None = None, note: str = "") -> None:
+    with connect() as c:
+        c.execute("INSERT INTO costs(at,service,units,unit_label,usd,video_id,note) VALUES(?,?,?,?,?,?,?)",
+                  (now_iso(), service, units, unit_label, round(usd, 5), video_id, note))
+
+
+def costs_since(iso: str) -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT service, SUM(usd) AS usd, SUM(units) AS units, unit_label "
+                         "FROM costs WHERE at>=? GROUP BY service, unit_label", (iso,)).fetchall()
+
+
+# ---------- insights / stock ----------
+
+def active_insights(limit: int = 15) -> list[str]:
+    with connect() as c:
+        rows = c.execute("SELECT text FROM insights WHERE active=1 ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [r["text"] for r in rows]
+
+
+def stock_used_recently(provider: str, days: int = 60) -> set[str]:
+    with connect() as c:
+        rows = c.execute("SELECT asset_id FROM stock_usage WHERE provider=? AND used_at>=datetime('now', ?)",
+                         (provider, f"-{days} days")).fetchall()
+        return {r["asset_id"] for r in rows}
+
+
+def mark_stock_used(provider: str, asset_id: str, video_id: str) -> None:
+    with connect() as c:
+        c.execute("INSERT INTO stock_usage(provider,asset_id,video_id,used_at) VALUES(?,?,?,datetime('now'))",
+                  (provider, asset_id, video_id))
+
+
+# ---------- key/value (small state like telegram edit mode) ----------
+
+def kv_get(key: str) -> str | None:
+    with connect() as c:
+        row = c.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else None
+
+
+def kv_set(key: str, value: str | None) -> None:
+    with connect() as c:
+        if value is None:
+            c.execute("DELETE FROM kv WHERE key=?", (key,))
+        else:
+            c.execute("INSERT INTO kv(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                      (key, value))

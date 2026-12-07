@@ -1,0 +1,8 @@
+# Shorts Agent schedule (times are in the server's time zone, set by install.sh)
+# flock stops two runs overlapping if one is slow.
+# Make today's videos early in the morning
+0 6 * * * cd __DIR__ && flock -n /tmp/shorts-produce.lock .venv/bin/python main.py produce >> logs/cron.log 2>&1
+# Daily summary to Telegram
+0 9 * * * cd __DIR__ && .venv/bin/python main.py summary >> logs/cron.log 2>&1
+# Top up the idea backlog every Monday
+0 5 * * 1 cd __DIR__ && flock -n /tmp/shorts-produce.lock .venv/bin/python main.py ideas >> logs/cron.log 2>&1

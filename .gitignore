@@ -1,0 +1,22 @@
+# Secrets - never commit these
+.env
+secrets/
+*.json.token
+client_secret*.json
+
+# Generated data
+data/
+logs/
+*.mp4
+*.mp3
+*.wav
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Music you download yourself (license is per-user)
+assets/music/*
+!assets/music/README.md

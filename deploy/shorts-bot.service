@@ -1,0 +1,15 @@
+[Unit]
+Description=Shorts Agent Telegram review bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python main.py bot
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

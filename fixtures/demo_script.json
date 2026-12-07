@@ -1,0 +1,31 @@
+{
+  "hook": "Costco's hot dog has cost a dollar fifty since 1985.",
+  "scenes": [
+    {"narration": "Costco's hot dog has cost a dollar fifty since 1985.",
+     "visual": {"kind": "stat", "stock_query": "", "big_text": "$1.50", "sub_text": "the same price since 1985", "items": [], "bars": [], "unit": ""}},
+    {"narration": "Adjusted for inflation, it should cost over four dollars today.",
+     "visual": {"kind": "bars", "stock_query": "", "big_text": "", "sub_text": "Hot dog + soda combo", "items": [],
+                "bars": [{"label": "1985", "value": 1.5}, {"label": "Today", "value": 1.5}, {"label": "With inflation", "value": 4.4}], "unit": "$"}},
+    {"narration": "So why hasn't the price moved a single cent?",
+     "visual": {"kind": "stock", "stock_query": "hot dog food court", "big_text": "", "sub_text": "", "items": [], "bars": [], "unit": ""}},
+    {"narration": "Because the hot dog isn't the product. It's proof that Costco won't squeeze you.",
+     "visual": {"kind": "stock", "stock_query": "warehouse store shopping cart", "big_text": "", "sub_text": "", "items": [], "bars": [], "unit": ""}},
+    {"narration": "The real money comes from memberships: nearly five billion dollars a year, most of Costco's profit.",
+     "visual": {"kind": "stat", "stock_query": "", "big_text": "$4.8B", "sub_text": "membership fees in fiscal 2024", "items": [], "bars": [], "unit": ""}},
+    {"narration": "Cheap food keeps members happy, and around ninety percent of them renew.",
+     "visual": {"kind": "list", "stock_query": "", "big_text": "", "sub_text": "", "items": ["Cheap hot dog", "Happy members", "About 90% renew", "Steady profit"], "bars": [], "unit": ""}},
+    {"narration": "The hot dog is marketing. Follow for more business breakdowns.",
+     "visual": {"kind": "title", "stock_query": "", "big_text": "The hot dog is marketing", "sub_text": "Follow for more breakdowns", "items": [], "bars": [], "unit": ""}}
+  ],
+  "cta": "Follow for more business breakdowns.",
+  "sources": [
+    {"claim": "Hot dog combo $1.50 since 1985; membership fees FY2024; renewal rates", "url": "https://investor.costco.com/financial-information/annual-reports/"}
+  ],
+  "youtube_title": "Why Costco Refuses to Raise the $1.50 Hot Dog",
+  "youtube_description": "The $1.50 hot dog isn't a mistake - it's one of the smartest marketing moves in retail. (DEMO VIDEO)\n\nSources:\nhttps://investor.costco.com/financial-information/annual-reports/",
+  "youtube_tags": ["costco", "business", "hot dog", "pricing strategy", "marketing", "business breakdown"],
+  "instagram_caption": "Would you still shop at Costco if the hot dog went up? 👇",
+  "instagram_hashtags": ["costco", "business", "marketing", "pricingstrategy", "businessbreakdown"],
+  "thumbnail_text": "The $1.50 Trap",
+  "uses_realistic_ai_imagery": false
+}
