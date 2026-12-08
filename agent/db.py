@@ -125,11 +125,16 @@ _VIDEO_EXTRA_COLS = {"kind": "TEXT DEFAULT 'original'", "campaign": "TEXT", "sou
                      "clip_start": "REAL", "clip_end": "REAL"}
 
 
+_POST_EXTRA_COLS = {"account": "TEXT", "slot": "TEXT", "attempts": "INTEGER DEFAULT 0",
+                    "mode": "TEXT", "updated_at": "TEXT"}
+
+
 def _migrate(conn) -> None:
-    have = {r[1] for r in conn.execute("PRAGMA table_info(videos)")}
-    for col, typ in _VIDEO_EXTRA_COLS.items():
-        if col not in have:
-            conn.execute(f"ALTER TABLE videos ADD COLUMN {col} {typ}")
+    for table, cols in (("videos", _VIDEO_EXTRA_COLS), ("posts", _POST_EXTRA_COLS)):
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for col, typ in cols.items():
+            if col not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
 
 
 # ---------- ideas ----------
@@ -308,3 +313,43 @@ def add_payout(usd: float, campaign: str | None = None, note: str = "") -> None:
 def payouts_since(iso: str) -> float:
     with connect() as c:
         return c.execute("SELECT COALESCE(SUM(usd),0) FROM payouts WHERE at>=?", (iso,)).fetchone()[0]
+
+
+# ---------- posts (publishing) ----------
+# status: posting | posted | failed | waiting_manual | skipped
+
+def create_post(video_id: str, platform: str, account: str, slot: str, mode: str, title: str,
+                tags: str = "") -> int:
+    with connect() as c:
+        return c.execute(
+            "INSERT INTO posts(video_id,platform,account,slot,mode,scheduled_for,title,tags,status,attempts,updated_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (video_id, platform, account, slot, mode, slot, title, tags, "posting", 1, now_iso())).lastrowid
+
+
+def update_post(post_id: int, **fields) -> None:
+    fields["updated_at"] = now_iso()
+    cols = ", ".join(f"{k}=?" for k in fields)
+    with connect() as c:
+        c.execute(f"UPDATE posts SET {cols} WHERE id=?", (*fields.values(), post_id))
+
+
+def get_post(post_id: int):
+    with connect() as c:
+        return c.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
+
+
+def posts_for_slot(account: str, platform: str, slot: str) -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT * FROM posts WHERE account=? AND platform=? AND slot=? ORDER BY id",
+                         (account, platform, slot)).fetchall()
+
+
+def posts_for_video(video_id: str) -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT * FROM posts WHERE video_id=? ORDER BY id", (video_id,)).fetchall()
+
+
+def approved_videos() -> list[sqlite3.Row]:
+    with connect() as c:
+        return c.execute("SELECT * FROM videos WHERE status='approved' ORDER BY reviewed_at, created_at").fetchall()

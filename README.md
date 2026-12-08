@@ -4,7 +4,9 @@ An automated "content team" that researches, writes and edits original faceless 
 (YouTube Shorts and Instagram Reels) about **how businesses really make money**. Nothing is posted until
 you approve it.
 
-**Status:** Phase 2 (content pipeline) is built. Publishing (Phase 3) and analytics (Phase 4) come next.
+**Status:** Phase 2 (content pipeline), clipping and Phase 3 (publishing) are built. Analytics and learning (Phase 4) come next.
+
+Publishing setup (YouTube, Instagram, storage): see **[docs/PHASE3_SETUP.md](docs/PHASE3_SETUP.md)**.
 
 ## What happens every day
 
@@ -49,8 +51,16 @@ ElevenLabs subscription (about $22/month for 2 videos a day) and `ELEVENLABS_API
 
 Log in to your server (the provider shows you how). Then run:
 
+The code is in a **private** GitHub repository, so the server needs a read-only key to download it:
+1. On GitHub, go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token**. Under *Repository access*, choose **Only select repositories → shorts-agent**.
+   Under *Permissions*, set **Contents → Read-only**. Copy the token.
+2. On the server:
+
 ```bash
-git clone <your-private-github-repo-url> shorts-agent
+git config --global credential.helper store      # remembers the token for future updates
+git clone https://github.com/95zsfcrj4b-ui/shorts-agent.git
+# Username: your GitHub username.  Password: paste the token (nothing shows while you paste - that's normal)
 cd shorts-agent
 bash deploy/install.sh America/New_York      # use your own time zone
 nano .env                                    # paste your keys, then Ctrl+O, Enter, Ctrl+X
@@ -59,9 +69,13 @@ nano .env                                    # paste your keys, then Ctrl+O, Ent
 .venv/bin/python main.py produce --count 1   # first real video; arrives in Telegram
 ```
 
+**Getting updates later:** run `git pull`, then `.venv/bin/pip install -r requirements.txt`, then
+`sudo systemctl restart shorts-bot`.
+
 The installer sets up:
 - the Telegram bot, which runs all the time and restarts itself;
-- the daily schedule (cron): videos at 6:00, summary at 9:00, and an idea top-up every Monday.
+- the daily schedule (cron): videos at 6:00, summary at 9:00, an idea top-up every Monday, clipping
+  every hour, posting checks every 10 minutes, and an Instagram login refresh every Sunday.
 
 ## Everyday use (a few minutes a day)
 
@@ -69,7 +83,10 @@ The installer sets up:
   one-line reason, which helps it learn.
 - **✏️ Edit:** send a new YouTube title. To change other text, start your message with `ig:` for the
   Instagram caption or `desc:` for the YouTube description.
-- `/pending` lists videos waiting for review. `/summary` shows today's status.
+- `/pending` lists videos waiting for review, `/queue` lists approved videos waiting to post, and
+  `/summary` shows today's status.
+- **At posting time (manual mode):** Telegram sends the video and the text to copy. Post it from your
+  phone, tap **✅ I posted it**, and paste the link.
 - Files are in `data/pending/<id>/`: `video.mp4`, `cover.jpg`, `metadata.json`, `script.json`,
   and `research.md` (with sources).
 
@@ -79,8 +96,8 @@ The installer sets up:
 |---|---|
 | `production.videos_per_day` | How many videos to make each morning (default 2) |
 | `channel.name` | Your channel name |
-| `publishing.auto_publish` | Leave `false`. If `true`, videos post without your approval (Phase 3). |
-| `publishing.*.post_times` | Posting times (Phase 3) |
+| `publishing.auto_publish` | Leave `false`. If `true`, videos are approved automatically and posted on schedule. |
+| `publishing.accounts.*` | Per account and platform: on/off, `mode` (api/manual), posts per day, post times |
 | `tts.provider` | `google` (default), `elevenlabs`, or `espeak` (robotic, testing only) |
 | `visuals.accent` | Highlight colour for captions and numbers |
 | `music.volume` | Background music level under the voice |
@@ -163,6 +180,11 @@ agent/assemble.py     FFmpeg assembly, music ducking, cover image
 agent/pipeline.py     end-to-end production -> data/pending
 agent/review_bot.py   Telegram approve / edit / reject
 agent/dedupe.py       near-duplicate checks       agent/db.py  SQLite storage
+agent/clipping.py     campaign clips: transcript -> best moments -> 9:16 clips
+agent/transcribe.py   local speech-to-text (faster-whisper) + loudness peaks
+agent/publisher.py    posting schedule, retries, manual-mode reminders, clip submission pings
+agent/youtube.py      YouTube OAuth + resumable upload  agent/instagram.py  Reels publishing
+agent/storage.py      temporary R2 links for Instagram
 tests/                offline tests:  .venv/bin/python -m pytest -q
 ```
 

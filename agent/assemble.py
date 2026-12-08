@@ -85,7 +85,11 @@ def build(script: Script, speech: Speech, work: Path, video_id: str) -> dict:
         visual = t.visual
         clip = None
         if visual.kind == "stock":
-            clip = stock.find_clip(visual.stock_query, t.dur, video_id, used)
+            q = visual.stock_query.strip()
+            simpler = " ".join(q.split()[-2:])  # e.g. "busy warehouse store aisle" -> "store aisle"
+            for query in dict.fromkeys([q, simpler, q.split()[-1] if q else ""]):
+                if query and clip is None:
+                    clip = stock.find_clip(query, t.dur, video_id, used)
             if clip is None:
                 visual = _fallback_visual(script.scenes[t.index].narration)
         if clip is not None:

@@ -101,6 +101,8 @@ def produce_one(demo: bool = False) -> str | None:
         db.update_video(video_id, status="pending_review", metadata_json=meta, duration=result["duration"],
                         folder=str(folder))
         notify.send_review(video_id, folder / "video.mp4", meta)
+        from .publisher import auto_approve_if_enabled
+        auto_approve_if_enabled(video_id)
         log.info("=== %s ready for review in %s", video_id, folder)
         return video_id
     except Exception as e:  # noqa: BLE001 - one bad video must not stop the run

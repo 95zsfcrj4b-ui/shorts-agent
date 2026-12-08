@@ -79,3 +79,39 @@ def send_review(video_id: str, video: Path, meta: dict) -> None:
                   files={"video": (video.name, f, "video/mp4")})
     except Exception as e:  # noqa: BLE001
         log.error("Could not send review for %s: %s", video_id, e)
+
+
+def send_manual_post(post_id: int, platform: str, account: str, video: Path, meta: dict) -> None:
+    """Posting reminder with the video and ready-to-copy text, for platforms in manual mode."""
+    yt, ig = meta["youtube"], meta["instagram"]
+    where = "YouTube (Shorts)" if platform == "youtube" else "Instagram (Reels)"
+    head = f"⏰ Time to post {meta['video_id']} on {where} - account '{account}'"
+    if platform == "youtube":
+        steps = ("Save the video, open the YouTube app on the right channel, tap + then 'Upload a video'. "
+                 "Paste the title and description below.")
+        if yt.get("contains_synthetic_media"):
+            steps += " Under 'Altered content' choose YES (AI voice)."
+        if yt.get("paid_promotion"):
+            steps += " Turn on 'Paid promotion'."
+        texts = [f"TITLE:\n{yt['title']}", f"DESCRIPTION:\n{yt['description']}"]
+    else:
+        steps = "Save the video, post it as a Reel from the right Instagram account, and paste the caption below."
+        texts = [f"CAPTION:\n{ig['caption']}"]
+    token, chat = _creds()
+    if not (token and chat):
+        log.info("%s (post %s): %s", head, post_id, video)
+        return
+    keyboard = json.dumps({"inline_keyboard": [[{"text": "✅ I posted it", "callback_data": f"mp:{post_id}"},
+                                                {"text": "⏭ Skip", "callback_data": f"ms:{post_id}"}]]})
+    try:
+        with open(video, "rb") as f:
+            _call("sendVideo", {"chat_id": chat, "caption": f"{head}\n\n{steps}"[:1024],
+                                "supports_streaming": "true", "width": 1080, "height": 1920},
+                  files={"video": (video.name, f, "video/mp4")})
+        for i, text in enumerate(texts):
+            data = {"chat_id": chat, "text": text[:4000]}
+            if i == len(texts) - 1:
+                data["reply_markup"] = keyboard
+            _call("sendMessage", data)
+    except Exception as e:  # noqa: BLE001
+        log.error("Could not send manual post reminder: %s", e)

@@ -8,3 +8,7 @@
 0 5 * * 1 cd __DIR__ && flock -n /tmp/shorts-produce.lock .venv/bin/python main.py ideas >> logs/cron.log 2>&1
 # Clip any new campaign source videos every hour
 15 * * * * cd __DIR__ && flock -n /tmp/shorts-clip.lock .venv/bin/python main.py clip >> logs/cron.log 2>&1
+# Post approved videos at their scheduled times (checks every 10 minutes)
+*/10 * * * * cd __DIR__ && flock -n /tmp/shorts-publish.lock .venv/bin/python main.py publish >> logs/cron.log 2>&1
+# Keep Instagram logins alive (Sundays)
+30 4 * * 0 cd __DIR__ && .venv/bin/python main.py refresh-tokens >> logs/cron.log 2>&1

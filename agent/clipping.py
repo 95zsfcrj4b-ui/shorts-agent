@@ -12,6 +12,7 @@ import json
 import re
 import shutil
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -292,6 +293,8 @@ def process_source(source_id: int, max_clips: int | None = None) -> list[str]:
             db.update_video(video_id, status="pending_review", metadata_json=meta, duration=meta["duration"],
                             folder=str(folder), hook=pick.hook_title)
             notify.send_review(video_id, folder / "video.mp4", meta)
+            from .publisher import auto_approve_if_enabled
+            auto_approve_if_enabled(video_id)
             made.append(video_id)
             used.append(rng)
         except Exception as e:  # noqa: BLE001 - keep going with the other moments
@@ -308,7 +311,8 @@ def run_inbox() -> list[str]:
     made: list[str] = []
     for camp in campaigns():
         for f in sorted(inbox(camp.id).iterdir()):
-            if f.suffix.lower() in VIDEO_EXT:
+            # skip files modified in the last 2 minutes - they may still be uploading
+            if f.suffix.lower() in VIDEO_EXT and time.time() - f.stat().st_mtime > 120:
                 try:
                     ingest(camp.id, str(f))
                 except Exception as e:  # noqa: BLE001

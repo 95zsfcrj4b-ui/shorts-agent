@@ -18,13 +18,15 @@ from .pipeline import move_video
 
 log = get_logger(__name__)
 
-HELP = ("Commands:\n/pending - videos waiting for review\n/summary - today's status\n"
+HELP = ("Commands:\n/pending - videos waiting for review\n/queue - approved videos waiting to post\n"
+        "/summary - today's status\n"
         "When editing: send the new YouTube title, or start with 'ig:' for the Instagram caption, "
         "or 'desc:' for the YouTube description. Send /cancel to stop editing.")
 
 
 def _owner(update: Update) -> bool:
-    return str(update.effective_chat.id) == str(secret("TELEGRAM_CHAT_ID"))
+    chat = secret("TELEGRAM_CHAT_ID", required=False)
+    return bool(chat) and str(update.effective_chat.id) == str(chat)
 
 
 def _meta_path(video_id: str) -> Path | None:
@@ -42,6 +44,9 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     q = update.callback_query
     await q.answer()
     action, video_id = q.data.split(":", 1)
+    if action in ("mp", "ms"):
+        await _manual_post_button(q, action, int(video_id))
+        return
     row = db.get_video(video_id)
     if not row:
         await q.message.reply_text(f"Unknown video {video_id}")
@@ -66,10 +71,36 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await q.message.reply_text(f"✏️ Editing {video_id}. {HELP}")
 
 
+async def _manual_post_button(q, action: str, post_id: int) -> None:
+    from .publisher import finalize
+    p = db.get_post(post_id)
+    if not p or p["status"] != "waiting_manual":
+        await q.message.reply_text("That post was already handled.")
+        return
+    await q.edit_message_reply_markup(None)
+    if action == "ms":
+        db.update_post(post_id, status="skipped", error="skipped by you")
+        finalize(p["video_id"])
+        await q.message.reply_text(f"Skipped {p['video_id']} on {p['platform']}.")
+        return
+    db.kv_set("await_link", str(post_id))
+    await q.message.reply_text("Great! Paste the link to the post (it's used for stats and the clip "
+                               "submission reminder), or send 'none'.")
+
+
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not _owner(update):
         return
     text = (update.message.text or "").strip()
+    link_for = db.kv_get("await_link")
+    if link_for:
+        from .publisher import mark_posted
+        db.kv_set("await_link", None)
+        url = "" if text.lower() in ("none", "no", "skip") else text.split()[0]
+        vid = _platform_id(url)
+        mark_posted(int(link_for), vid, url)
+        await update.message.reply_text("Recorded ✅")
+        return
     reason_for = db.kv_get("await_reason")
     edit_for = db.kv_get("await_edit")
     if reason_for:
@@ -103,11 +134,28 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_text(HELP)
 
 
+def _platform_id(url: str) -> str | None:
+    import re
+    m = re.search(r"(?:shorts/|v=|youtu\.be/)([A-Za-z0-9_-]{11})", url) or re.search(r"/(?:reel|p)/([A-Za-z0-9_-]+)", url)
+    return m.group(1) if m else None
+
+
+async def cmd_queue(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not _owner(update):
+        return
+    rows = db.approved_videos()
+    if not rows:
+        await update.message.reply_text("Nothing approved and waiting to post.")
+        return
+    await update.message.reply_text("Approved, waiting to post:\n" +
+                                    "\n".join(f"- {r['id']}: {r['title']}" for r in rows[:30]))
+
+
 async def cmd_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not _owner(update):
         return
-    db.kv_set("await_edit", None)
-    db.kv_set("await_reason", None)
+    for k in ("await_edit", "await_reason", "await_link"):
+        db.kv_set(k, None)
     await update.message.reply_text("OK, nothing pending.")
 
 
@@ -139,6 +187,7 @@ def run_bot() -> None:
     app.add_handler(CommandHandler("pending", cmd_pending))
     app.add_handler(CommandHandler("summary", cmd_summary))
     app.add_handler(CommandHandler("cancel", cmd_cancel))
+    app.add_handler(CommandHandler("queue", cmd_queue))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     log.info("Review bot running")
