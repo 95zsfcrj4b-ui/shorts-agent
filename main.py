@@ -6,6 +6,7 @@
   python main.py produce             # make today's videos (videos_per_day from config.yaml)
   python main.py produce --count 1   # make one video
   python main.py produce --demo      # offline test video (no API keys needed)
+  python main.py produce --channel bollywood --count 1   # one video for one channel
   python main.py bot                 # run the Telegram review bot (keeps running)
   python main.py summary             # send the daily summary to Telegram
 
@@ -83,19 +84,33 @@ def cmd_check(_args) -> int:
     return 0 if ok else 1
 
 
-def cmd_ideas(_args) -> int:
+def _channels(args) -> list[str]:
+    from agent.config import original_channels
+    return [args.channel] if getattr(args, "channel", None) else original_channels()
+
+
+def cmd_ideas(args) -> int:
+    from agent.config import use_channel
     from agent.ideas import refill
-    added = refill()
-    print(f"Added {added} ideas.")
+    for ch in _channels(args):
+        with use_channel(ch):
+            added = refill()
+        print(f"{ch}: added {added} ideas.")
     return 0
 
 
 def cmd_produce(args) -> int:
+    from agent.config import use_channel
     from agent.pipeline import produce
-    count = args.count or int(load_config().production.videos_per_day)
-    made = produce(count, demo=args.demo)
-    print(f"Made {len(made)}/{count} videos: {', '.join(made) or '-'}")
-    return 0 if len(made) == count else 1
+    chans = ["main"] if args.demo and not args.channel else _channels(args)
+    ok = True
+    for ch in chans:
+        with use_channel(ch):
+            count = args.count or int(load_config().production.videos_per_day)
+        made = produce(count, demo=args.demo, channel=ch)
+        print(f"{ch}: made {len(made)}/{count} videos: {', '.join(made) or '-'}")
+        ok &= len(made) == count
+    return 0 if ok else 1
 
 
 def cmd_bot(_args) -> int:
@@ -177,8 +192,11 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Shorts Agent")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check").set_defaults(fn=cmd_check)
-    sub.add_parser("ideas").set_defaults(fn=cmd_ideas)
+    ip = sub.add_parser("ideas")
+    ip.add_argument("--channel", help="only this channel (default: all)")
+    ip.set_defaults(fn=cmd_ideas)
     pr = sub.add_parser("produce")
+    pr.add_argument("--channel", help="only this channel, e.g. main or bollywood (default: all)")
     pr.add_argument("--count", type=int)
     pr.add_argument("--demo", action="store_true", help="offline test with a built-in script")
     pr.set_defaults(fn=cmd_produce)

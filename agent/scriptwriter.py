@@ -20,6 +20,11 @@ FORMAT_GUIDE = {
     "one_decision": "One specific decision, why it was made, and what it changed.",
 }
 
+
+def format_guide(fmt: str) -> str:
+    extra = load_config().production.get("format_guides") or {}
+    return extra.get(fmt) or FORMAT_GUIDE.get(fmt, "")
+
 HOOK_GUIDE = {
     "shocking_number": "Open with a specific, surprising number.",
     "question": "Open with a sharp question the viewer can't answer yet.",
@@ -79,7 +84,7 @@ def write_script(idea, video_id: str) -> tuple[Script, str]:
         prompt=(f"Today is {date.today().isoformat()}. Research this video idea and collect verified facts.\n"
                 f"Title: {idea['title']}\nSubject: {idea['subject']}\nAngle: {idea['angle']}\n\n"
                 f"Find 5-8 specific, checkable facts and numbers (prices, dates, percentages, revenue figures) "
-                f"from reliable sources (company reports, major news outlets, reputable business publications). "
+                f"from reliable sources ({ch.get('research_sources') or 'company reports, major news outlets, reputable business publications'}). "
                 f"For each fact give the source URL. Flag anything that is disputed or outdated. "
                 f"If the angle turns out to be false, say so clearly and suggest the accurate angle."),
         system=system, purpose="script_research", video_id=video_id)
@@ -87,7 +92,7 @@ def write_script(idea, video_id: str) -> tuple[Script, str]:
     base_prompt = (
         f"Write a 20-45 second vertical video script.\n\n"
         f"IDEA\nTitle: {idea['title']}\nSubject: {idea['subject']}\nAngle: {idea['angle']}\n"
-        f"Format: {idea['format']} - {FORMAT_GUIDE.get(idea['format'], '')}\n"
+        f"Format: {idea['format']} - {format_guide(idea['format'])}\n"
         f"Hook style: {idea['hook_style']} - {HOOK_GUIDE.get(idea['hook_style'], '')}\n\n"
         f"RESEARCH NOTES (use only these facts; cite them in sources):\n{research}\n\n"
         f"RULES\n"
@@ -102,6 +107,7 @@ def write_script(idea, video_id: str) -> tuple[Script, str]:
         f"- If the research shows the angle is wrong, write the accurate version instead.\n"
         f"- YouTube description must end with 'Sources:' and the URLs.\n"
         f"- uses_realistic_ai_imagery is false (we use stock footage and graphics only).\n"
+        + "".join(f"- {r}\n" for r in (ch.get("script_rules") or []))
     )
 
     prompt = base_prompt

@@ -65,7 +65,7 @@ def review_caption(video_id: str, meta: dict) -> str:
                 f"score {meta['score']}/10)\n"
                 f"From {s:.0f}s-{e:.0f}s of the source.\n\nHook: {meta['hook']}\nTitle: {yt['title']}\n\n"
                 f"Caption: {ig['caption'][:400]}\n\nWhy: {meta['why'][:200]}{check}")[:1024]
-    return (f"🎬 {video_id} ({meta['duration']}s)\n\n"
+    return (f"🎬 {video_id} · {meta.get('channel_name', '')} ({meta['duration']}s)\n\n"
             f"YT title: {yt['title']}\n\n"
             f"IG caption: {ig['caption'][:350]}\n\n"
             f"Sources: {len(meta.get('sources', []))} | Hook: {meta['hook']}")[:1024]

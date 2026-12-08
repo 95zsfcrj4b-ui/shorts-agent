@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import db, ideas, notify, tts
 from .assemble import build
-from .config import PATHS, ROOT, load_config, secret
+from .config import PATHS, ROOT, current_channel, load_config, secret, use_channel
 from .log import get_logger
 from .schemas import Script
 from .scriptwriter import full_text, word_count, write_script
@@ -32,13 +32,15 @@ def build_metadata(script: Script, video_id: str, duration: float, extra: dict) 
     synthetic = bool(yt_cfg.synthetic_media_disclosure) or script.uses_realistic_ai_imagery
     return {
         "video_id": video_id,
+        "channel": current_channel(),
+        "channel_name": cfg.channel.name,
         "duration": duration,
         "hook": script.hook,
         "youtube": {
             "title": script.youtube_title.strip()[:100],
             "description": (desc + "\n\n#Shorts")[:4900],
             "tags": tags,
-            "category_id": "27",  # Education
+            "category_id": str(cfg.channel.get("youtube_category") or "27"),  # 27 Education, 24 Entertainment
             "made_for_kids": bool(yt_cfg.made_for_kids),
             "contains_synthetic_media": synthetic,
         },
@@ -115,12 +117,13 @@ def produce_one(demo: bool = False) -> str | None:
         return None
 
 
-def produce(count: int, demo: bool = False) -> list[str]:
+def produce(count: int, demo: bool = False, channel: str = "main") -> list[str]:
     made = []
-    for _ in range(count):
-        vid = produce_one(demo=demo)
-        if vid:
-            made.append(vid)
+    with use_channel(channel):
+        for _ in range(count):
+            vid = produce_one(demo=demo)
+            if vid:
+                made.append(vid)
     return made
 
 

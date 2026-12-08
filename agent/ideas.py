@@ -52,10 +52,12 @@ def refill(min_backlog: int | None = None) -> int:
 
     trends = llm.research(
         prompt=(f"Today is {date.today().isoformat()}. Search the web for what is getting attention right now "
-                f"that fits this niche: business news, pricing changes, viral products, company strategy stories, "
-                f"seasonal shopping behaviour. Return 15 short bullet points, each with the company/product, "
-                f"the surprising business angle, and a source URL. Prefer well-known consumer brands "
-                f"in the US, UK, Canada and Australia."),
+                f"that fits this niche: "
+                + (cfg.channel.get("trend_prompt") or
+                   "business news, pricing changes, viral products, company strategy stories, "
+                   "seasonal shopping behaviour. Return 15 short bullet points, each with the company/product, "
+                   "the surprising business angle, and a source URL. Prefer well-known consumer brands "
+                   "in the US, UK, Canada and Australia.")),
         system=system, purpose="idea_trends")
 
     slots = "\n".join(f"{i+1}. format={f}, hook_style={h}" for i, (f, h) in enumerate(variants))
@@ -65,9 +67,10 @@ def refill(min_backlog: int | None = None) -> int:
                 f"CURRENT TRENDS (use some, but evergreen ideas are welcome too):\n{trends}\n\n"
                 f"WHAT HAS WORKED / NOT WORKED ON OUR CHANNEL:\n{insight_text}\n\n"
                 f"ALREADY MADE OR PLANNED - do not repeat these subjects or angles:\n{past_titles}\n\n"
-                f"Rules: each idea must reveal a genuinely surprising, checkable business insight; "
-                f"different companies/industries across ideas; no personal investing or financial advice; "
-                f"nothing defamatory; must be explainable in 30-40 seconds."),
+                + (cfg.channel.get("idea_rules") or
+                   "Rules: each idea must reveal a genuinely surprising, checkable business insight; "
+                   "different companies/industries across ideas; no personal investing or financial advice; "
+                   "nothing defamatory; must be explainable in 30-40 seconds.")),
         system=system, schema=IdeaList, purpose="idea_generation", effort=cfg.ai.research_effort)
 
     added = 0

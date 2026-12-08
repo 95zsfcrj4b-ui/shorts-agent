@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,10 +43,48 @@ class Config(dict):
         return Config(value) if isinstance(value, dict) else value
 
 
+_CHANNEL: ContextVar[str] = ContextVar("channel", default="main")
+
+
+def current_channel() -> str:
+    return _CHANNEL.get()
+
+
+@contextmanager
+def use_channel(name: str):
+    """Inside this block, load_config() returns settings with channels.<name> merged on top."""
+    token = _CHANNEL.set(name)
+    try:
+        yield
+    finally:
+        _CHANNEL.reset(token)
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in (over or {}).items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
 def load_config(path: Path | None = None) -> Config:
     load_dotenv(ROOT / ".env")
     with open(path or ROOT / "config.yaml", encoding="utf-8") as f:
-        return Config(yaml.safe_load(f))
+        raw = yaml.safe_load(f)
+    name = _CHANNEL.get()
+    channels = raw.get("channels") or {}
+    if name != "main" and name not in channels:
+        raise ValueError(f"No channel '{name}' under channels: in config.yaml")
+    over = {k: v for k, v in (channels.get(name) or {}).items() if k != "enabled"}
+    return Config(_merge(raw, over))
+
+
+def original_channels() -> list[str]:
+    """Channels that make original videos (main + enabled entries under channels:)."""
+    with open(ROOT / "config.yaml", encoding="utf-8") as f:
+        raw = yaml.safe_load(f)
+    chans = raw.get("channels") or {"main": {}}
+    return [n for n, c in chans.items() if (c or {}).get("enabled", True)]
 
 
 def secret(name: str, required: bool = True) -> str | None:

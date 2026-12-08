@@ -34,7 +34,7 @@ class Visual(BaseModel):
     sub_text: str = Field(description="For stat/title/bars: short label under it. Empty otherwise.")
     items: list[str] = Field(description="For 'list': 2-4 items, max 5 words each. Empty otherwise.")
     bars: list[Bar] = Field(description="For 'bars': 2-5 bars. Empty otherwise.")
-    unit: str = Field(description="For 'bars': unit prefix/suffix like '$' or '%'. Empty otherwise.")
+    unit: str = Field(description="For 'bars': unit like '$', '%', or '₹ cr' (rupees crore). Empty otherwise.")
 
 
 class Scene(BaseModel):

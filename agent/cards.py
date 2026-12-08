@@ -133,11 +133,13 @@ def render(visual, out: Path) -> Path:
 
 def _fmt(value: float, unit: str) -> str:
     unit = (unit or "").strip()
-    money = unit in ("$", "£", "€", "A$", "C$")
+    cur = next((c for c in ("A$", "C$", "$", "£", "€", "₹") if unit.startswith(c)), "")
+    rest = unit[len(cur):].strip()            # e.g. "₹ cr" -> "₹" + "cr"
+    money = bool(cur) and not rest
     if value % 1:
         num = f"{value:,.2f}" if money else f"{value:,.2f}".rstrip("0").rstrip(".")
     else:
         num = f"{int(value):,}"
-    if money:
-        return f"{unit}{num}"
+    if cur:
+        return f"{cur}{num}" + (f" {rest}" if rest else "")
     return f"{num}{unit}" if unit in ("%", "x") else (f"{num} {unit}" if unit else num)

@@ -6,7 +6,7 @@ you approve it.
 
 **Status:** Phase 2 (content pipeline), clipping and Phase 3 (publishing) are built. Analytics and learning (Phase 4) come next.
 
-**Channels:** Business Breakdowns, GTA 6, streamer clips and Bollywood (permission only). See
+**Channels:** Business Breakdowns and Bollywood Box Office (original videos, 1 a day each), plus streamer clips. See
 **[docs/CHANNELS.md](docs/CHANNELS.md)**. Instagram is switched off for now and can be turned back on in `config.yaml`.
 
 Publishing setup: see **[docs/PHASE3_SETUP.md](docs/PHASE3_SETUP.md)**.
@@ -97,7 +97,8 @@ The installer sets up:
 
 | Setting | What it does |
 |---|---|
-| `production.videos_per_day` | How many videos to make each morning (default 2) |
+| `production.videos_per_day` | How many videos to make each morning for main |
+| `channels.<name>` | Other original channels (e.g. `bollywood`): only the settings that differ from main |
 | `channel.name` | Your channel name |
 | `publishing.auto_publish` | Leave `false`. If `true`, videos are approved automatically and posted on schedule. |
 | `publishing.accounts.*` | Per account and platform: on/off, `mode` (api/manual), posts per day, post times |

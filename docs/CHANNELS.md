@@ -6,10 +6,24 @@ name, subscribers and monetization.
 
 | Account name in `config.yaml` | Channel | What it posts | Footage allowed |
 |---|---|---|---|
-| `main` | Business Breakdowns | Original faceless explainers (made by the agent) | Agent-made only |
-| `gta6` | e.g. "GTA 6 Moments" | Short GTA 6 clips | **Your own recorded gameplay**, or a GTA streamer's paid campaign |
+| `main` | Business Breakdowns | Original faceless explainers, 1 a day | Agent-made only |
+| `bollywood` | **Bollywood Box Office** | Original box-office and money breakdowns, 1 a day | Agent-made only. Interview clips later, only with permission |
 | `streams` | e.g. "<Streamer> Clips" | Streamer highlights | Paid clipping campaigns (Content Rewards) |
-| `bollywood` | e.g. "Bollywood Talks" | Interview moments | **Only** a clipping campaign or written permission |
+| `gta6` | (off) | GTA 6 clips | Turned off: needs your own gameplay or a GTA campaign |
+
+## Bollywood Box Office (original videos)
+
+Made by the same pipeline as Business Breakdowns, but with an Indian English voice, an orange accent
+colour and rupee (₹ crore) charts. Formats rotate between: budget vs collection, where a ticket's money
+goes, flop autopsy, surprise hit, star-fee maths and OTT/rights deals.
+
+Built-in safety rules:
+- **No film footage, trailers, posters or actor photos.** Only stock video and the agent's own charts.
+- **Box-office numbers are labelled as estimates.** Each video says "reportedly" or names the tracker, and
+  says whether a figure is India net, India gross or worldwide.
+- **No gossip.** Star fees are presented as reports. Nothing about private lives or anyone's talent.
+
+Make one right now: `.venv/bin/python main.py produce --channel bollywood --count 1`
 
 ## The one rule that protects every channel
 

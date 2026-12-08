@@ -38,7 +38,7 @@ def targets(row) -> tuple[str, list[str]]:
         account = camp.get("account", "streams")
         wanted = list(camp.get("platforms", PLATFORMS))
     else:
-        account, wanted = "main", list(PLATFORMS)
+        account, wanted = (row["channel"] if "channel" in row.keys() and row["channel"] else "main"), list(PLATFORMS)
     acfg = account_cfg(account)
     return account, [p for p in wanted if Config(acfg.get(p, {})).get("enabled")]
 

@@ -17,7 +17,7 @@ channel:
     the thing'. Plain English, no jargon, concrete numbers, one clear takeaway.
 
 production:
-  videos_per_day: 2                   # how many new videos to make each day
+  videos_per_day: 1                   # how many new videos to make each day (main channel)
   min_seconds: 20
   max_seconds: 45
   min_words: 55                       # ~20s of speech
@@ -38,6 +38,67 @@ production:
     - you_statement
   avoid_same_company_days: 30         # don't cover the same company again within N days
   idea_backlog_size: 10               # keep this many fresh ideas ready
+
+# ------------------------------------------------------------
+#  Original-video channels. 'main' uses the settings above.
+#  Each other channel only lists what is different from main.
+#  The channel name here must match an account in publishing.accounts.
+# ------------------------------------------------------------
+channels:
+  main: {}
+  bollywood:
+    enabled: true
+    channel:
+      name: "Bollywood Box Office"
+      niche: bollywood_box_office
+      niche_description: >
+        Short, punchy breakdowns of the money behind Indian cinema: budgets vs collections, why films
+        hit or flop, star fees, how a ticket's money is split, OTT and satellite rights deals, records
+        and surprise hits. Analysis only - no gossip, no personal attacks, no film footage or posters.
+      audience: "English-speaking Indian movie fans in India and abroad (India, UAE, UK, US, Canada)"
+      voice_and_pov: >
+        Sharp, friendly trade-analyst narrator who explains the business of Bollywood like a friend.
+        Simple English, Indian number words (crore, lakh), one clear takeaway per video.
+      youtube_category: "24"          # Entertainment
+      research_sources: >
+        trade trackers and reputable outlets (Sacnilk, Box Office India, Bollywood Hungama, Koimoi,
+        The Hindu, Indian Express, Times of India, Hindustan Times, Variety India, producer statements)
+      trend_prompt: >
+        Bollywood and Indian films right now: this week's box-office numbers, new releases and their
+        budgets, record openings, flops, star fees in the news, OTT/satellite deals, re-releases.
+        Return 15 short bullet points, each with the film/star, the surprising money angle, and a source URL.
+      idea_rules: >
+        Rules: each idea must reveal a surprising, checkable money insight about Indian cinema; vary the
+        films and stars across ideas; mix current releases with evergreen classics; no gossip about
+        private lives; nothing defamatory; must be explainable in 30-40 seconds.
+      script_rules:
+        - "Box-office numbers are estimates and trackers disagree: say 'reportedly' or name the source, and say whether a figure is India net, India gross or worldwide gross."
+        - "Star fees and budgets are usually reports, not confirmed facts - present them as reported."
+        - "Never use film clips, trailers, posters or actor photos. Stock queries must be generic (cinema hall, audience, popcorn, money counting, Mumbai skyline, film set lights)."
+        - "Use rupees with crore (e.g. '₹ cr' unit on bar charts, big_text like '₹300 cr')."
+        - "No judgement of anyone's talent or private life - stick to the numbers and the business."
+    production:
+      videos_per_day: 1
+      formats:
+        - budget_vs_collection
+        - ticket_money_split
+        - flop_autopsy
+        - surprise_hit
+        - star_fee_math
+        - rights_deals
+      format_guides:
+        budget_vs_collection: "Compare a film's reported budget with its collections and explain whether it really made money (theatrical share, not gross)."
+        ticket_money_split: "Follow where the money from one movie ticket goes: GST, the cinema's share, distributor, producer."
+        flop_autopsy: "A big film that lost money: the numbers, the 2-3 business reasons, the lesson."
+        surprise_hit: "A small-budget film that earned many times its cost: the numbers and why it worked."
+        star_fee_math: "What a reported star fee or profit-share deal means for the film's break-even point."
+        rights_deals: "How OTT, satellite and music rights can make a film profitable before release."
+      avoid_same_company_days: 21     # don't cover the same film/star again within N days
+    tts:
+      google_voice: en-IN-Neural2-B   # Indian English male voice (try en-IN-Neural2-A for female)
+      google_speaking_rate: 1.06
+    visuals:
+      accent: "#FF6B35"
 
 review:
   # Videos wait in data/pending until you approve them in Telegram.
@@ -61,14 +122,14 @@ publishing:
     main:                             # Business Breakdowns (original faceless videos)
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 1, post_times: ["12:30", "19:30"]}
       instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30", "18:30"]}
-    gta6:                             # GTA 6 clips channel (your own gameplay + GTA streamer campaigns)
-      youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 2, post_times: ["11:00", "18:00"]}
+    gta6:                             # GTA 6 clips channel - OFF (no GTA 6 yet)
+      youtube:   {enabled: false, mode: manual, privacy: public, posts_per_day: 2, post_times: ["11:00", "18:00"]}
       instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30"]}
     streams:                          # streamer clips channel (Content Rewards campaigns)
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 3, post_times: ["10:00", "15:00", "20:00"]}
       instagram: {enabled: false, mode: api, posts_per_day: 3, post_times: ["10:30", "15:30", "20:30"]}
-    bollywood:                        # Bollywood interview clips - ONLY campaign or licensed footage
-      youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 2, post_times: ["09:30", "21:00"]}
+    bollywood:                        # Bollywood Box Office (original videos; licensed interview clips later)
+      youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 1, post_times: ["19:00"]}
       instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["10:00"]}
 
 storage:                               # temporary public links so Instagram can fetch videos

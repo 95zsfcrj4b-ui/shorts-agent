@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from .config import PATHS
+from .config import PATHS, current_channel
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ideas (
@@ -121,7 +121,7 @@ def connect():
         conn.close()
 
 
-_VIDEO_EXTRA_COLS = {"kind": "TEXT DEFAULT 'original'", "campaign": "TEXT", "source_id": "INTEGER",
+_VIDEO_EXTRA_COLS = {"channel": "TEXT DEFAULT 'main'", "kind": "TEXT DEFAULT 'original'", "campaign": "TEXT", "source_id": "INTEGER",
                      "clip_start": "REAL", "clip_end": "REAL"}
 
 
@@ -130,7 +130,8 @@ _POST_EXTRA_COLS = {"account": "TEXT", "slot": "TEXT", "attempts": "INTEGER DEFA
 
 
 def _migrate(conn) -> None:
-    for table, cols in (("videos", _VIDEO_EXTRA_COLS), ("posts", _POST_EXTRA_COLS)):
+    for table, cols in (("videos", _VIDEO_EXTRA_COLS), ("posts", _POST_EXTRA_COLS),
+                        ("ideas", {"channel": "TEXT DEFAULT 'main'"})):
         have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
         for col, typ in cols.items():
             if col not in have:
@@ -142,14 +143,16 @@ def _migrate(conn) -> None:
 def add_idea(title, subject, angle, fmt, hook_style, why_now="") -> int:
     with connect() as c:
         cur = c.execute(
-            "INSERT INTO ideas(created_at,title,subject,angle,format,hook_style,why_now) VALUES(?,?,?,?,?,?,?)",
-            (now_iso(), title, subject, angle, fmt, hook_style, why_now))
+            "INSERT INTO ideas(created_at,title,subject,angle,format,hook_style,why_now,channel) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (now_iso(), title, subject, angle, fmt, hook_style, why_now, current_channel()))
         return cur.lastrowid
 
 
 def fresh_ideas() -> list[sqlite3.Row]:
     with connect() as c:
-        return c.execute("SELECT * FROM ideas WHERE status='new' ORDER BY id").fetchall()
+        return c.execute("SELECT * FROM ideas WHERE status='new' AND channel=? ORDER BY id",
+                         (current_channel(),)).fetchall()
 
 
 def set_idea_status(idea_id: int, status: str) -> None:
@@ -161,11 +164,11 @@ def all_titles_and_subjects(limit: int = 300) -> list[sqlite3.Row]:
     """Past ideas and videos, newest first - used to avoid repeats."""
     with connect() as c:
         return c.execute(
-            """SELECT title, subject, created_at, 'idea' AS kind FROM ideas
+            """SELECT title, subject, created_at, 'idea' AS kind FROM ideas WHERE channel=?
                UNION ALL
                SELECT title, subject, created_at, 'video' AS kind FROM videos
-               WHERE title IS NOT NULL AND kind='original'
-               ORDER BY created_at DESC LIMIT ?""", (limit,)).fetchall()
+               WHERE title IS NOT NULL AND kind='original' AND channel=?
+               ORDER BY created_at DESC LIMIT ?""", (current_channel(), current_channel(), limit)).fetchall()
 
 
 # ---------- videos ----------
@@ -173,9 +176,10 @@ def all_titles_and_subjects(limit: int = 300) -> list[sqlite3.Row]:
 def create_video(video_id: str, idea) -> None:
     with connect() as c:
         c.execute(
-            "INSERT INTO videos(id,idea_id,created_at,status,subject,format,hook_style,title) VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO videos(id,idea_id,created_at,status,subject,format,hook_style,title,channel) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
             (video_id, idea["id"], now_iso(), "producing", idea["subject"], idea["format"],
-             idea["hook_style"], idea["title"]))
+             idea["hook_style"], idea["title"], current_channel()))
 
 
 def update_video(video_id: str, **fields) -> None:
@@ -202,14 +206,14 @@ def videos_with_status(status: str) -> list[sqlite3.Row]:
 def recent_scripts(limit: int = 100) -> list[str]:
     with connect() as c:
         rows = c.execute("SELECT script_text FROM videos WHERE script_text IS NOT NULL AND kind='original' "
-                         "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+                         "AND channel=? ORDER BY created_at DESC LIMIT ?", (current_channel(), limit)).fetchall()
         return [r["script_text"] for r in rows]
 
 
 def recent_variants(limit: int = 12) -> list[sqlite3.Row]:
     with connect() as c:
         return c.execute("SELECT format, hook_style FROM videos WHERE status!='failed' AND kind='original' "
-                         "ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+                         "AND channel=? ORDER BY created_at DESC LIMIT ?", (current_channel(), limit)).fetchall()
 
 
 def count_videos_today(prefix: str) -> int:
