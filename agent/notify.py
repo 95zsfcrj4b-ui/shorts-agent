@@ -57,9 +57,14 @@ def review_caption(video_id: str, meta: dict) -> str:
     yt, ig = meta["youtube"], meta["instagram"]
     if meta.get("kind") == "clip":
         s, e = meta["source_range"]
-        return (f"✂️ CLIP {video_id} for '{meta['campaign']}' ({meta['duration']}s, score {meta['score']}/10)\n"
+        label = {"campaign": "paid campaign", "own_footage": "your footage",
+                 "licensed": "licensed"}.get(meta.get("source_type", "campaign"), "")
+        check = ("\n⚠️ Check: no gore in the first 7s, not just a cutscene, no spoilers."
+                 if meta.get("content") == "gameplay" else "")
+        return (f"✂️ CLIP {video_id} for '{meta['campaign']}' [{label}] ({meta['duration']}s, "
+                f"score {meta['score']}/10)\n"
                 f"From {s:.0f}s-{e:.0f}s of the source.\n\nHook: {meta['hook']}\nTitle: {yt['title']}\n\n"
-                f"Caption: {ig['caption'][:400]}\n\nWhy: {meta['why'][:200]}")[:1024]
+                f"Caption: {ig['caption'][:400]}\n\nWhy: {meta['why'][:200]}{check}")[:1024]
     return (f"🎬 {video_id} ({meta['duration']}s)\n\n"
             f"YT title: {yt['title']}\n\n"
             f"IG caption: {ig['caption'][:350]}\n\n"

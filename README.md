@@ -6,7 +6,10 @@ you approve it.
 
 **Status:** Phase 2 (content pipeline), clipping and Phase 3 (publishing) are built. Analytics and learning (Phase 4) come next.
 
-Publishing setup (YouTube, Instagram, storage): see **[docs/PHASE3_SETUP.md](docs/PHASE3_SETUP.md)**.
+**Channels:** Business Breakdowns, GTA 6, streamer clips and Bollywood (permission only). See
+**[docs/CHANNELS.md](docs/CHANNELS.md)**. Instagram is switched off for now and can be turned back on in `config.yaml`.
+
+Publishing setup: see **[docs/PHASE3_SETUP.md](docs/PHASE3_SETUP.md)**.
 
 ## What happens every day
 
@@ -109,7 +112,7 @@ This is a second income stream that runs alongside the main channel. Streamers a
 vertical clips with captions and a hook title. You approve them in Telegram, just like the main videos.
 
 **Important rules**
-- **Use separate accounts** for clips: a "<Streamer> Clips" YouTube channel and Instagram page. YouTube
+- **Use separate channels** for clips (`gta6`, `streams`, `bollywood`). See docs/CHANNELS.md. YouTube
   won't monetize reposted clips even with permission, and mixing them in would put the main channel at risk.
 - **Only use footage the campaign allows.** Use the source files or Drive links the campaign provides, or
   a VOD you saved with the platform's own download button. The agent refuses YouTube, Twitch, Kick and
@@ -135,6 +138,10 @@ vertical clips with captions and a hook title. You approve them in Telegram, jus
 5. Each new clip arrives in Telegram with a virality score and the reason it was picked.
 6. When the campaign pays you, record it with `.venv/bin/python main.py payout 25.00 <campaign-id>`.
    Earnings appear in the summaries.
+
+**Your own gameplay (GTA 6):** use a source with `type: own_footage` and `content: gameplay`. These clips
+get no #ad and no submission reminder. Moments are picked from loud peaks plus frames from the video.
+**Bollywood interviews:** `type: licensed` only works once `permission_note` is filled in.
 
 How it picks moments: the agent transcribes the stream on your server (free) and finds unusually loud
 moments such as shouting or laughing. Claude then picks self-contained moments that start with a

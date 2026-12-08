@@ -1,8 +1,9 @@
 # Phase 3 setup: publishing to YouTube and Instagram
 
-You'll connect **two accounts** on each platform:
-- **main**: the Business Breakdowns channel and Instagram page.
-- **clips**: your streamer clips channel and Instagram page (for Content Rewards).
+**Instagram is switched off for now.** Skip sections B and C until you turn it back on in `config.yaml`.
+
+YouTube channels: **main** (Business Breakdowns), **gta6**, **streams** and **bollywood**. See
+[CHANNELS.md](CHANNELS.md).
 
 It takes about 60–90 minutes in total, done once. Commands are run on your server inside the
 `shorts-agent` folder.
@@ -40,13 +41,14 @@ open the downloaded file in Notepad, copy everything, paste it into nano, then s
 **A5. Create the two channels.** Both can sit under the same Google account. In YouTube, go to
 **Settings → Add or manage your channel(s) → Create a channel** and create:
 - `Business Breakdowns` (or your chosen name)
-- `<Streamer> Clips`
+- your GTA 6 channel, your streamer clips channel and (later) your Bollywood channel
 
 **A6. Connect each channel.**
 
 ```bash
 .venv/bin/python main.py connect-youtube main
-.venv/bin/python main.py connect-youtube clips
+.venv/bin/python main.py connect-youtube gta6
+.venv/bin/python main.py connect-youtube streams
 ```
 
 Each command prints a link. Open it, pick the **right channel** when Google asks which channel to use,
@@ -57,7 +59,7 @@ and click Allow. The browser then lands on a page that won't load (its address s
 1. Open Google's **"YouTube API Services – Audit and Quota Extension Form"**. Search for that title or go to
    support.google.com/youtube/contact/yt_api_form.
 2. Choose the audit for an **existing API client**. Describe the app: *"Private, internal tool that uploads
-   original Shorts to my own two channels after I approve each video. No other users. Uses
+   Shorts to my own channels after I approve each video. No other users. Uses
    videos.insert and Analytics reports for my own channels."* Give your Google Cloud **project number**,
    which is on the Cloud console home page.
 3. Google may ask for screenshots or a short screen recording of the flow. Ask me and I'll help you
@@ -129,10 +131,12 @@ storage, gives Instagram a link that expires in 2 hours, and deletes the file af
 After that the schedule takes over. The server checks every 10 minutes and posts at the times in
 `config.yaml` under `publishing.accounts`. Default times are New York time:
 
-| Account | YouTube | Instagram |
-|---|---|---|
-| main | 12:30 (1/day) | 11:30 (1/day) |
-| clips | 10:00, 15:00, 20:00 | 10:30, 15:30, 20:30 |
+| Channel | YouTube post times |
+|---|---|
+| main | 12:30 (1/day) |
+| gta6 | 11:00, 18:00 |
+| streams | 10:00, 15:00, 20:00 |
+| bollywood | 09:30, 21:00 |
 
 A post time that was missed, for example because the server was off, is still used up to 3 hours later.
 Failed posts are retried 3 times, then you get an alert.

@@ -16,8 +16,13 @@ TEXT = ("okay chat welcome back to the stream today we are trying the hardest le
         "anyway let's keep going and see if we can beat the boss before the end of the night")
 
 
+EXTRA: list[dict] = []
+CALLS: list[dict] = []   # extra clip sources a test can add
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
+    EXTRA.clear()
     paths = config.Paths(data=tmp_path, pending=tmp_path / "pending", approved=tmp_path / "approved",
                          published=tmp_path / "published", rejected=tmp_path / "rejected",
                          work=tmp_path / "work", cache=tmp_path / "cache", logs=tmp_path / "logs",
@@ -34,7 +39,7 @@ def env(tmp_path, monkeypatch):
 
     def fake_load(path=None):
         c = real_load(path)
-        c["clipping"] = dict(c["clipping"], campaigns=[camp], max_clips_per_day=6)
+        c["clipping"] = dict(c["clipping"], campaigns=[camp] + EXTRA, max_clips_per_day=6)
         return c
 
     for mod in (config, clipping, db):
@@ -58,7 +63,13 @@ def env(tmp_path, monkeypatch):
         ClipPick(start=30.0, end=33.0, hook_title="short", youtube_title="short", caption="s", why="too short", score=7),
         ClipPick(start=1.0, end=12.0, hook_title="low", youtube_title="low", caption="l", why="low", score=3),
     ])
-    monkeypatch.setattr(llm, "structured", lambda **k: picks)
+    CALLS.clear()
+
+    def fake_structured(**k):
+        CALLS.append(k)
+        return picks
+
+    monkeypatch.setattr(llm, "structured", fake_structured)
     return tmp_path, src
 
 
@@ -96,3 +107,38 @@ def test_profanity_mask():
     from agent.tts import Word
     out = clipping._mask([Word("fucking", 0, 1), Word("nice", 1, 2)], allow=False)
     assert out[0].text.startswith("f") and "*" in out[0].text and out[1].text == "nice"
+
+
+def _source(**kw):
+    base = dict(name="x", active=True, platforms=["youtube"], min_seconds=8, max_seconds=20,
+                layout="blur_fill", caption_y=1450, allow_profanity=False, notes="")
+    base.update(kw)
+    return base
+
+
+def test_own_gameplay_without_speech(env, monkeypatch):
+    tmp_path, src = env
+    EXTRA.append(_source(id="gta", type="own_footage", content="gameplay", account="gta6",
+                         tags=["GTA 6"], credit="Gameplay recorded by me."))
+    monkeypatch.setattr(clipping, "transcribe", lambda p: {"segments": [], "words": []})
+    monkeypatch.setattr(clipping, "loud_moments", lambda p: [12, 30])
+    sid = clipping.ingest("gta", str(src))
+    made = clipping.process_source(sid)
+    assert len(made) == 2, made   # without speech, a too-short pick is stretched to min length (30-38s)
+    imgs = CALLS[-1]["images"]
+    assert imgs and all(label.startswith("Frame at") for label, _ in imgs)   # frames were sent to Claude
+    assert "first 7 seconds" in CALLS[-1]["prompt"]
+    meta = json.loads((tmp_path / "pending" / made[0] / "metadata.json").read_text())
+    assert meta["source_type"] == "own_footage" and meta["youtube"]["paid_promotion"] is False
+    assert "#ad" not in meta["youtube"]["description"] and "recorded by me" in meta["youtube"]["description"]
+    s, e = meta["source_range"]
+    assert 8 <= e - s <= 20
+
+
+def test_licensed_needs_permission_note(env):
+    tmp_path, src = env
+    EXTRA.append(_source(id="bolly", type="licensed", content="speech", account="bollywood", permission_note=""))
+    with pytest.raises(PermanentError):
+        clipping.ingest("bolly", str(src))
+    EXTRA[-1]["permission_note"] = "Email from the channel on 2026-12-08"
+    assert clipping.ingest("bolly", str(src)) > 0

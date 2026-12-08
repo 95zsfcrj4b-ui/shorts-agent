@@ -1,10 +1,17 @@
-"""Clipping for paid clipping campaigns (e.g. Content Rewards).
+"""Clipping: turn long videos into vertical shorts for the clip channels.
 
-Flow: campaign source video -> transcript -> Claude picks the best self-contained moments ->
-vertical 9:16 clip with captions + hook title -> pending review in Telegram -> (Phase 3) post to the
-separate clips accounts -> Telegram reminds you to submit the link to the campaign in time.
+Each entry in `clipping.campaigns` (config.yaml) is a *clip source* with a `type`:
+  campaign     - a paid clipping campaign (e.g. Content Rewards). Adds #ad, marks paid promotion,
+                 and reminds you to submit the link.
+  own_footage  - footage you recorded yourself (e.g. your own GTA 6 gameplay).
+  licensed     - footage you have WRITTEN permission to use. `permission_note` must say who gave it.
+and a `content` style:
+  speech       - talking streams/interviews: Claude reads the transcript to pick moments.
+  gameplay     - little or no talking: loudness peaks + Claude looking at frames pick moments.
 
-Only use source footage the campaign gives you permission to use.
+Flow: source video -> transcript + loud moments (+ frames) -> Claude picks self-contained moments ->
+vertical 9:16 clip with captions + hook title -> pending review in Telegram -> posted to that source's
+channel (`account`).
 """
 from __future__ import annotations
 
@@ -49,6 +56,21 @@ def campaign(cid: str) -> Config:
     raise ValueError(f"No campaign with id '{cid}' in config.yaml")
 
 
+def source_type(camp: Config) -> str:
+    return camp.get("type") or "campaign"
+
+
+def check_rights(camp: Config) -> None:
+    """Hard rule: only footage you own or have permission to use."""
+    t = source_type(camp)
+    if t not in ("campaign", "own_footage", "licensed"):
+        raise PermanentError(f"'{camp.id}': type must be campaign, own_footage or licensed (got '{t}').")
+    if t == "licensed" and not str(camp.get("permission_note") or "").strip():
+        raise PermanentError(
+            f"'{camp.id}' is type 'licensed' but permission_note is empty. Write down who gave you written "
+            f"permission to post this footage (and when) before clipping it.")
+
+
 def inbox(cid: str) -> Path:
     p = PATHS.data / "clip_inbox" / cid
     p.mkdir(parents=True, exist_ok=True)
@@ -59,6 +81,7 @@ def inbox(cid: str) -> Path:
 
 def ingest(cid: str, ref: str) -> int:
     """Add a source video (local file, direct file URL, or Google Drive share link). Returns source id."""
+    check_rights(campaign(cid))
     dest_dir = PATHS.data / "clip_sources" / cid
     dest_dir.mkdir(parents=True, exist_ok=True)
     if re.match(r"https?://", ref):
@@ -130,34 +153,81 @@ def _fmt_t(s: float) -> str:
     return f"{int(s // 3600)}:{int(s % 3600 // 60):02d}:{s % 60:04.1f}"
 
 
-def pick_moments(source_id: int, camp: Config, data: dict, hype: list[int], n: int) -> list[ClipPick]:
+def _frames(src: Path, times: list[float], work: Path) -> list[tuple[float, Path]]:
+    """Small JPEG frames at the given seconds, so Claude can see what happens on screen."""
+    work.mkdir(parents=True, exist_ok=True)
+    out = []
+    for t in times:
+        f = work / f"f_{t:08.1f}.jpg"
+        proc = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, t):.2f}", "-i", str(src),
+                               "-frames:v", "1", "-vf", "scale=512:-2", "-q:v", "5", str(f)], capture_output=True)
+        if proc.returncode == 0 and f.exists():
+            out.append((t, f))
+    return out
+
+
+GAMEPLAY_RULES = (
+    "- the first 7 seconds must NOT show graphic violence (blood, gore, close-up killing) - YouTube won't "
+    "monetize that; open on the setup, a stunt, a chase, a funny glitch or a reaction instead;\n"
+    "- no clips that are only a story cutscene, no story spoilers, no cheats/mod menus, no loading screens.\n")
+
+
+def pick_moments(source_id: int, camp: Config, data: dict, hype: list[int], n: int,
+                 src: Path | None = None, total: float = 0.0) -> list[ClipPick]:
     taken = db.clipped_ranges(source_id)
     transcript = "\n".join(f"[{s:.1f}-{e:.1f}] {t}" for s, e, t in data["segments"])
-    system = ("You are an expert short-form video editor who finds the most engaging moments in livestreams "
-              "for paid clipping campaigns. You only pick moments that work on their own without context.")
+    gameplay = (camp.get("content") or "speech") == "gameplay"
+    who = camp.get("streamer") or camp.get("name")
+    t = source_type(camp)
+    purpose = {"campaign": "a paid clipping campaign", "own_footage": "the creator's own gameplay channel",
+               "licensed": "a channel that has written permission to post this footage"}[t]
+    system = ("You are an expert short-form video editor who finds the most engaging moments in long videos "
+              f"for {purpose}. You only pick moments that work on their own without context.")
     prompt = (
-        f"Streamer: {camp.streamer}\nCampaign: {camp.name}\nCampaign notes: {camp.notes or '-'}\n\n"
+        f"Source: {who}\nName: {camp.name}\nNotes: {camp.get('notes') or '-'}\n\n"
         f"Pick up to {n + 3} moments, best first. Each must:\n"
         f"- be {camp.min_seconds}-{camp.max_seconds} seconds long;\n"
-        f"- start right on the hook (funny line, surprising reaction, strong opinion, clutch moment) - "
+        f"- start right on the hook (funny line, surprising reaction, strong opinion, clutch play, crazy stunt) - "
         f"the first 2 seconds must grab attention;\n"
-        f"- contain a payoff (punchline, reveal, reaction) and make sense to someone who never saw the stream;\n"
+        f"- contain a payoff (punchline, reveal, reaction, outcome) and make sense to someone who never saw "
+        f"the full video;\n"
         f"- NOT include hate, harassment, sexual content, dangerous acts, personal information, or anything "
-        f"that would embarrass the streamer or break the campaign rules;\n"
-        f"- not overlap these already-clipped ranges (seconds): {taken or 'none'}.\n\n"
+        f"defamatory or embarrassing to the people shown;\n"
+        + (GAMEPLAY_RULES if gameplay else "")
+        + f"- not overlap these already-clipped ranges (seconds): {taken or 'none'}.\n\n"
         f"Loud/hype moments (seconds) worth checking: {hype or 'n/a'}\n\n"
-        f"TRANSCRIPT ([start-end] seconds):\n{transcript}"
+        f"TRANSCRIPT ([start-end] seconds):\n{transcript or '(no speech)'}"
     )
+    images = None
+    if gameplay and src is not None:
+        # look at the screen around the loudest moments (2 frames each, up to 12 moments)
+        times = []
+        for h in hype[:12]:
+            times += [float(h) - 2, float(h) + 2]
+        times = [x for x in times if 0 <= x <= max(total, 1)]
+        frames = _frames(src, times, PATHS.work / f"frames-{source_id}")
+        images = [(f"Frame at {ts:.0f}s", path) for ts, path in frames]
+        prompt += ("\n\nFrames from around the loud moments are attached, each labelled with its time. "
+                   "Use them to judge what is happening on screen.")
     plan = llm.structured(prompt=prompt, system=system, schema=ClipPlan, purpose="clip_picking",
-                          effort=load_config().ai.research_effort)
+                          effort=load_config().ai.research_effort, images=images)
+    if images:
+        shutil.rmtree(PATHS.work / f"frames-{source_id}", ignore_errors=True)
     return plan.clips
 
 
 def snap(pick: ClipPick, data: dict, camp: Config, total: float) -> tuple[float, float] | None:
     """Snap to word boundaries, add a little padding, and enforce the campaign length limits."""
     words = data["words"]
-    if not words:
-        return None
+    inside_pick = [w for w in words if pick.start - 0.3 <= w[1] <= pick.end]
+    if len(inside_pick) < 4:   # gameplay / little talking: trust the picked times
+        start = max(0.0, pick.start)
+        end = min(total, pick.end, start + camp.max_seconds)
+        if end - start < camp.min_seconds:
+            end = min(total, start + camp.min_seconds)
+        if end - start < camp.min_seconds:
+            return None
+        return round(start, 2), round(end, 2)
     starts = [w for w in words if w[1] >= pick.start - 0.3]
     if not starts:
         return None
@@ -195,10 +265,11 @@ def _mask(words, allow: bool):
 
 
 def layout_filter(camp: Config) -> str:
-    if camp.layout == "center_crop":
+    layout = camp.get("layout") or "blur_fill"
+    if layout == "center_crop":
         return "[0:v]crop=ih*9/16:ih,scale=1080:1920,setsar=1[base]"
-    if camp.layout == "split":
-        x, y, w, h = (float(v) for v in camp.facecam_box)
+    if layout == "split":
+        x, y, w, h = (float(v) for v in (camp.get("facecam_box") or [0, 0, 0.25, 0.25]))
         return ("[0:v]split=2[a][b];"
                 f"[a]crop=iw*{w}:ih*{h}:iw*{x}:ih*{y},scale=1080:640:force_original_aspect_ratio=increase,"
                 "crop=1080:640[top];"
@@ -209,9 +280,9 @@ def layout_filter(camp: Config) -> str:
 
 def render(src: Path, start: float, end: float, camp: Config, data: dict, pick: ClipPick, work: Path) -> Path:
     work.mkdir(parents=True, exist_ok=True)
-    words = _mask(words_between(data, start, end), bool(camp.allow_profanity))
-    build_ass(words, work / "captions.ass", y=int(camp.caption_y), title=pick.hook_title,
-              banner=camp.on_screen_disclosure or None)
+    words = _mask(words_between(data, start, end), bool(camp.get("allow_profanity")))
+    build_ass(words, work / "captions.ass", y=int(camp.get("caption_y") or 1450), title=pick.hook_title,
+              banner=camp.get("on_screen_disclosure") or None)
     fc = layout_filter(camp) + ";[base]ass=captions.ass,fps=30,format=yuv420p[v];" \
         "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]"
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-t", f"{end - start:.2f}",
@@ -228,21 +299,32 @@ def render(src: Path, start: float, end: float, camp: Config, data: dict, pick: 
 
 
 def clip_metadata(video_id: str, camp: Config, pick: ClipPick, dur: float, start: float, end: float) -> dict:
-    tags = ["#" + h.lstrip("#").replace(" ", "") for h in camp.required_hashtags]
-    mentions = " ".join(camp.required_mentions)
-    extra = "\n".join(x for x in (camp.required_caption_text, mentions, " ".join(tags), camp.disclosure) if x)
+    t = source_type(camp)
+    tags = ["#" + h.lstrip("#").replace(" ", "") for h in (camp.get("required_hashtags") or [])]
+    mentions = " ".join(camp.get("required_mentions") or [])
+    disclosure = camp.get("disclosure") if t == "campaign" else (camp.get("disclosure") or "")
+    extra = "\n".join(x for x in (camp.get("required_caption_text"), mentions, " ".join(tags), disclosure) if x)
     caption = (pick.caption.strip() + ("\n\n" + extra if extra else ""))[:2200]
-    credit = f"Clip of {camp.streamer}, shared as part of an official paid clipping campaign."
+    who = camp.get("streamer") or camp.get("name")
+    credit = {
+        "campaign": f"Clip of {who}, shared as part of an official paid clipping campaign.",
+        "own_footage": camp.get("credit") or "Gameplay recorded and edited by this channel.",
+        "licensed": camp.get("credit") or f"Footage used with permission. Credit: {who}.",
+    }[t]
+    paid = True if t == "campaign" else bool(camp.get("paid_promotion", False))
+    category = str(camp.get("category_id") or "20")   # 20 = Gaming, 24 = Entertainment
+    base_tags = list(camp.get("tags") or [who, "clips", "highlights"])
     return {
-        "video_id": video_id, "kind": "clip", "campaign": camp.id, "duration": round(dur, 2),
+        "video_id": video_id, "kind": "clip", "campaign": camp.id, "source_type": t,
+        "content": camp.get("content") or "speech", "duration": round(dur, 2),
         "hook": pick.hook_title,
         "youtube": {"title": pick.youtube_title.strip()[:95], "description": f"{caption}\n\n{credit}\n\n#Shorts",
-                    "tags": [camp.streamer, "clips", "stream highlights"] + [t.lstrip("#") for t in tags][:10],
-                    "category_id": "20", "made_for_kids": False, "contains_synthetic_media": False,
-                    "paid_promotion": True},
+                    "tags": [x for x in base_tags if x][:10] + [t2.lstrip("#") for t2 in tags][:10],
+                    "category_id": category, "made_for_kids": False, "contains_synthetic_media": False,
+                    "paid_promotion": paid},
         "instagram": {"caption": caption},
         "sources": [], "source_range": [start, end], "why": pick.why, "score": pick.score,
-        "submit_window_minutes": camp.submit_window_minutes, "platforms": list(camp.platforms),
+        "submit_window_minutes": camp.get("submit_window_minutes", 30), "platforms": list(camp.platforms),
     }
 
 
@@ -261,13 +343,17 @@ def process_source(source_id: int, max_clips: int | None = None) -> list[str]:
     if budget <= 0:
         log.info("Daily clip limit reached; source %s will be processed tomorrow", source_id)
         return []
+    check_rights(camp)
     total = media_duration(src)
     data = transcribe(src)
-    if not data["words"]:
+    gameplay = (camp.get("content") or "speech") == "gameplay"
+    hype = loud_moments(src)
+    if not data["words"] and not gameplay:
         db.set_clip_source_status(source_id, "failed")
-        notify.alert(f"No speech found in {src.name} - can't pick clips.")
+        notify.alert(f"No speech found in {src.name} - can't pick clips. "
+                     f"(For gameplay without talking, set content: gameplay for '{camp.id}'.)")
         return []
-    picks = pick_moments(source_id, camp, data, loud_moments(src), budget)
+    picks = pick_moments(source_id, camp, data, hype, budget, src=src, total=total)
     made: list[str] = []
     used = db.clipped_ranges(source_id)
     for pick in sorted(picks, key=lambda p: -p.score):

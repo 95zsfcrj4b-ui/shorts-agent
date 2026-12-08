@@ -35,7 +35,7 @@ def targets(row) -> tuple[str, list[str]]:
     if (row["kind"] or "original") == "clip":
         from .clipping import campaign
         camp = campaign(row["campaign"])
-        account = camp.get("account", "clips")
+        account = camp.get("account", "streams")
         wanted = list(camp.get("platforms", PLATFORMS))
     else:
         account, wanted = "main", list(PLATFORMS)
@@ -168,7 +168,9 @@ def mark_posted(post_id: int, platform_id: str | None, url: str) -> None:
     log.info("Posted %s to %s (%s): %s", p["video_id"], p["platform"], p["account"], url)
     notify.send_text(f"📤 Posted {p['video_id']} to {p['platform']} ({p['account']}): {url}")
     if (video["kind"] or "") == "clip":
-        _submission_reminder(video, p["platform"], url)
+        from .clipping import campaign, source_type
+        if source_type(campaign(video["campaign"])) == "campaign":
+            _submission_reminder(video, p["platform"], url)
     finalize(p["video_id"])
 
 

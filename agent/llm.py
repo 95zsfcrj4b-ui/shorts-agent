@@ -5,6 +5,8 @@ model inside the same call. Remove `betas`/`fallbacks` below to turn that off.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from typing import TypeVar
 
 import anthropic
@@ -96,15 +98,28 @@ def research(prompt: str, system: str, purpose: str, video_id: str | None = None
     return text
 
 
+def _content(prompt: str, images: list | None):
+    """Plain text, or text followed by labelled JPEG images [(label, path), ...]."""
+    if not images:
+        return prompt
+    import base64
+    blocks: list[dict] = [{"type": "text", "text": prompt}]
+    for label, path in images:
+        blocks.append({"type": "text", "text": label})
+        blocks.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                   "data": base64.b64encode(Path(path).read_bytes()).decode()}})
+    return blocks
+
+
 def structured(prompt: str, system: str, schema: type[T], purpose: str,
-               video_id: str | None = None, effort: str | None = None) -> T:
-    """Ask Claude for JSON that matches a Pydantic model."""
+               video_id: str | None = None, effort: str | None = None, images: list | None = None) -> T:
+    """Ask Claude for JSON that matches a Pydantic model. `images`: optional [(label, jpeg_path), ...]."""
     cfg = load_config().ai
     resp = client().beta.messages.parse(
         model=cfg.model,
         max_tokens=16000,
         system=system,
-        messages=[{"role": "user", "content": prompt}],
+        messages=[{"role": "user", "content": _content(prompt, images)}],
         output_format=schema,
         output_config={"effort": effort or cfg.writing_effort},
         betas=[FALLBACK_BETA],

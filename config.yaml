@@ -55,12 +55,21 @@ publishing:
   #   mode: api    = uploads automatically (YouTube: only public after Google's audit - see docs/PHASE3_SETUP.md)
   #   mode: manual = Telegram sends you the video + text at post time; you upload from your phone (2 min)
   accounts:
-    main:                             # Business Breakdowns channel
+    # One Google login can own several YouTube channels ("brand channels"). Each one here is connected
+    # once with:  main.py connect-youtube <name>   (only needed for mode: api)
+    # Instagram is switched off for now - set enabled: true later to turn it back on.
+    main:                             # Business Breakdowns (original faceless videos)
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 1, post_times: ["12:30", "19:30"]}
-      instagram: {enabled: true, mode: api, posts_per_day: 1, post_times: ["11:30", "18:30"]}
-    clips:                            # streamer clips pages (Content Rewards)
+      instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30", "18:30"]}
+    gta6:                             # GTA 6 clips channel (your own gameplay + GTA streamer campaigns)
+      youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 2, post_times: ["11:00", "18:00"]}
+      instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30"]}
+    streams:                          # streamer clips channel (Content Rewards campaigns)
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 3, post_times: ["10:00", "15:00", "20:00"]}
-      instagram: {enabled: true, mode: api, posts_per_day: 3, post_times: ["10:30", "15:30", "20:30"]}
+      instagram: {enabled: false, mode: api, posts_per_day: 3, post_times: ["10:30", "15:30", "20:30"]}
+    bollywood:                        # Bollywood interview clips - ONLY campaign or licensed footage
+      youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 2, post_times: ["09:30", "21:00"]}
+      instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["10:00"]}
 
 storage:                               # temporary public links so Instagram can fetch videos
   provider: r2                        # Cloudflare R2 (free tier) or any S3-compatible storage
@@ -109,15 +118,68 @@ clipping:
   max_clips_per_day: 6              # across all campaigns (avoid looking spammy)
   transcribe_model: small.en        # speech-to-text model (tiny.en/base.en/small.en/medium.en)
   min_score: 6                      # 1-10; Claude's virality score needed to keep a moment
+  # Clip sources. Each one feeds one channel (`account`). Turn one on with active: true.
+  #   type: campaign    = paid clipping campaign (Content Rewards etc.): adds #ad, paid-promotion flag,
+  #                       and a "submit your link now" reminder after posting.
+  #         own_footage = footage YOU recorded (e.g. your own GTA 6 gameplay).
+  #         licensed    = footage someone gave you WRITTEN permission to post. permission_note is required.
+  #   content: speech   = talking streams / interviews (picks moments from the transcript)
+  #            gameplay = little talking (picks moments from loud peaks + looking at the frames)
+  # Never use footage you just downloaded from YouTube, TV, Netflix, Instagram etc. - that breaks copyright
+  # and YouTube's rules, and the clip channel would get strikes.
   campaigns:
-    - id: example-streamer          # short name you choose (letters, numbers, dashes)
+    - id: gta6-mine                 # your own GTA 6 gameplay recordings (PS5/Xbox capture)
+      name: "My GTA 6 gameplay"
+      active: false                 # turn on once GTA 6 is out and you have recordings
+      type: own_footage
+      content: gameplay
+      account: gta6
+      platforms: [youtube]
+      streamer: ""
+      min_seconds: 15
+      max_seconds: 45
+      layout: blur_fill
+      caption_y: 1450
+      category_id: "20"             # Gaming
+      tags: ["GTA 6", "GTA VI", "GTA 6 gameplay", "gaming"]
+      credit: "Gameplay recorded by me. Grand Theft Auto VI is a trademark of Rockstar Games."
+      allow_profanity: false
+      notes: "Funny glitches, crazy stunts, police chases, NPC reactions, map secrets, tips. No story spoilers."
+
+    - id: gta6-streamer             # a GTA 6 streamer's Content Rewards campaign (paid)
+      name: "GTA 6 streamer campaign"
+      active: false
+      type: campaign
+      content: speech
+      account: gta6
+      platforms: [youtube]
+      streamer: "StreamerName"
+      cpm_usd: 1.00
+      max_payout_views: 100000
+      min_seconds: 15
+      max_seconds: 59
+      layout: split                 # facecam on top, game below
+      facecam_box: [0.0, 0.0, 0.25, 0.25]
+      caption_y: 700
+      required_hashtags: []
+      required_mentions: []
+      required_caption_text: ""
+      disclosure: "#ad"
+      on_screen_disclosure: ""
+      allow_profanity: false
+      submit_window_minutes: 30
+      notes: "GTA 6 roleplay / gameplay stream. Avoid gore in the first 7 seconds."
+
+    - id: example-streamer          # any other streamer campaign you join
       name: "Example Streamer clipping campaign"
       active: false                 # set true once you've joined the campaign and filled this in
+      type: campaign
+      content: speech
       streamer: "ExampleStreamer"
       cpm_usd: 1.00                 # $ per 1,000 views from the campaign page (for reports)
       max_payout_views: 100000      # per-clip view cap from the campaign page
-      account: clips                # which account in publishing.accounts posts these
-      platforms: [youtube, instagram]
+      account: streams              # which channel in publishing.accounts posts these
+      platforms: [youtube]
       min_seconds: 15
       max_seconds: 59
       layout: blur_fill             # blur_fill | center_crop | split (facecam on top, game below)
@@ -131,3 +193,23 @@ clipping:
       allow_profanity: false        # false = bleep-style masking in captions
       submit_window_minutes: 30     # how soon after posting you must submit the link
       notes: ""                     # anything else from the campaign brief, passed to the clip picker
+
+    - id: bollywood-licensed        # Bollywood interviews - ONLY with a campaign or written permission
+      name: "Bollywood interview clips"
+      active: false
+      type: licensed                # or 'campaign' if it comes from a clipping campaign
+      permission_note: ""           # REQUIRED, e.g. "Email from <channel> on 2026-12-10 allowing Shorts clips"
+      content: speech
+      account: bollywood
+      platforms: [youtube]
+      streamer: "Show or channel name"
+      min_seconds: 20
+      max_seconds: 59
+      layout: center_crop
+      caption_y: 1250
+      category_id: "24"             # Entertainment
+      tags: ["Bollywood", "Bollywood interview", "celebrity interview"]
+      credit: ""                    # e.g. "Full interview: <channel link>. Used with permission."
+      disclosure: ""
+      allow_profanity: false
+      notes: "Funny or surprising answers, strong opinions, behind-the-scenes stories. Nothing defamatory."

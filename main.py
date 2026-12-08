@@ -15,8 +15,8 @@
   python main.py payout 12.50 CAMPAIGN_ID            # record money received, for reports
 
   Publishing:
-  python main.py connect-youtube main        # one-time login (also: clips)
-  python main.py connect-instagram main      # one-time token setup (also: clips)
+  python main.py connect-youtube main        # one-time login (also: gta6, streams, bollywood)
+  python main.py connect-instagram main      # one-time token setup (Instagram is off for now)
   python main.py publish                     # post whatever is due now (cron runs this every 10 min)
   python main.py publish-now VIDEO_ID youtube|instagram   # post one approved video immediately
   python main.py refresh-tokens              # keep Instagram tokens alive (cron, weekly)
@@ -196,7 +196,7 @@ def main() -> int:
     po.set_defaults(fn=cmd_payout)
     for name, fn in (("connect-youtube", cmd_connect_youtube), ("connect-instagram", cmd_connect_instagram)):
         sp = sub.add_parser(name)
-        sp.add_argument("account", help="account name from publishing.accounts, e.g. main or clips")
+        sp.add_argument("account", help="account name from publishing.accounts, e.g. main, gta6, streams, bollywood")
         sp.set_defaults(fn=fn)
     sub.add_parser("publish").set_defaults(fn=cmd_publish)
     pn = sub.add_parser("publish-now")
