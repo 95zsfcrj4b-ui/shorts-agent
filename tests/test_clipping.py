@@ -142,3 +142,17 @@ def test_licensed_needs_permission_note(env):
         clipping.ingest("bolly", str(src))
     EXTRA[-1]["permission_note"] = "Email from the channel on 2026-12-08"
     assert clipping.ingest("bolly", str(src)) > 0
+
+
+def test_priority_source_clipped_first(env, monkeypatch):
+    tmp_path, src = env
+    EXTRA.append(_source(id="gta6", type="campaign", content="speech", account="gta6", priority=10,
+                         streamer="S", disclosure="#ad"))
+    order = []
+    monkeypatch.setattr(clipping, "process_source", lambda sid: order.append(db.get_clip_source(sid)["campaign"]) or [])
+    import shutil as sh
+    a = tmp_path / "a.mp4"; sh.copy(src, a)
+    clipping.ingest("test", str(a))          # added first, low priority
+    clipping.ingest("gta6", str(src))
+    clipping.run_inbox()
+    assert order == ["gta6", "test"]

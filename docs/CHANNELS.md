@@ -6,10 +6,10 @@ name, subscribers and monetization.
 
 | Account name in `config.yaml` | Channel | What it posts | Footage allowed |
 |---|---|---|---|
+| `gta6` ⭐ | **GTA 6 clips (main priority)** | Highlights from GTA 6 streamers, 3 a day | Paid GTA 6 clipping campaigns |
 | `main` | Business Breakdowns | Original faceless explainers, 1 a day | Agent-made only |
 | `bollywood` | **Bollywood Box Office** | Original box-office and money breakdowns, 1 a day | Agent-made only. Interview clips later, only with permission |
 | `streams` | e.g. "<Streamer> Clips" | Streamer highlights | Paid clipping campaigns (Content Rewards) |
-| `gta6` | (off) | GTA 6 clips | Turned off: needs your own gameplay or a GTA campaign |
 
 ## Bollywood Box Office (original videos)
 
@@ -33,7 +33,21 @@ to use. Re-uploading clips downloaded from YouTube, TV, Netflix or Instagram get
 - it refuses links from YouTube, Twitch, Kick, TikTok and Instagram;
 - a `licensed` source won't run until `permission_note` says who gave permission.
 
-## GTA 6 channel
+## GTA 6 channel (main priority)
+
+You don't need to own GTA 6. GTA 6 streamers pay clippers per view, and their campaigns give you
+permission to use their stream footage. In early December 2026, directories listed dozens of live GTA 6
+campaigns. Steps, about 5 minutes per campaign:
+1. On **contentrewards.com** (or another clipping platform), search "GTA 6" and join a live campaign.
+2. Copy its requirements into the `gta6-streamer` block in `config.yaml` and set `active: true`.
+   Copy the block (with a new `id`) for each extra campaign.
+3. Add the campaign's footage: `.venv/bin/python main.py clip-add gta6-streamer "<Drive or file link>"`,
+   or drop files into `data/clip_inbox/gta6-streamer/`.
+4. GTA 6 sources have `priority: 10`, so they use the daily clip budget before anything else.
+
+Check each campaign's rules, because some don't allow posting on YouTube or limit clip length.
+
+Your own gameplay, for later if you buy the game:
 
 GTA 6 is due **19 November 2026** on PS5 and Xbox. Two ways to fill this channel:
 

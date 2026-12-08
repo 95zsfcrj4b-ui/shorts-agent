@@ -395,7 +395,10 @@ def process_source(source_id: int, max_clips: int | None = None) -> list[str]:
 def run_inbox() -> list[str]:
     """Pick up new files dropped into data/clip_inbox/<campaign>/ and clip them."""
     made: list[str] = []
-    for camp in campaigns():
+    # higher `priority` first, so the most important channel gets the daily clip budget first
+    camps = sorted(campaigns(), key=lambda c: -int(c.get("priority") or 0))
+    rank = {c.id: i for i, c in enumerate(camps)}
+    for camp in camps:
         for f in sorted(inbox(camp.id).iterdir()):
             # skip files modified in the last 2 minutes - they may still be uploading
             if f.suffix.lower() in VIDEO_EXT and time.time() - f.stat().st_mtime > 120:
@@ -404,7 +407,8 @@ def run_inbox() -> list[str]:
                 except Exception as e:  # noqa: BLE001
                     notify.alert(f"Couldn't add {f.name}: {e}")
     with db.connect() as c:
-        pending = c.execute("SELECT id FROM clip_sources WHERE status='new' ORDER BY id").fetchall()
+        pending = c.execute("SELECT id, campaign FROM clip_sources WHERE status='new' ORDER BY id").fetchall()
+    pending = sorted(pending, key=lambda r: (rank.get(r["campaign"], 999), r["id"]))
     for r in pending:
         try:
             made += process_source(r["id"])

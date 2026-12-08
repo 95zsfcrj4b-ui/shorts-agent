@@ -122,8 +122,8 @@ publishing:
     main:                             # Business Breakdowns (original faceless videos)
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 1, post_times: ["12:30", "19:30"]}
       instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30", "18:30"]}
-    gta6:                             # GTA 6 clips channel - OFF (no GTA 6 yet)
-      youtube:   {enabled: false, mode: manual, privacy: public, posts_per_day: 2, post_times: ["11:00", "18:00"]}
+    gta6:                             # GTA 6 clips channel - MAIN PRIORITY (GTA 6 streamer campaigns)
+      youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 3, post_times: ["11:00", "16:00", "21:00"]}
       instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30"]}
     streams:                          # streamer clips channel (Content Rewards campaigns)
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 3, post_times: ["10:00", "15:00", "20:00"]}
@@ -176,7 +176,7 @@ costs:                                 # used to estimate running costs (USD)
 clipping:
   enabled: true
   clips_per_source: 5               # best moments to cut from each new stream/VOD
-  max_clips_per_day: 6              # across all campaigns (avoid looking spammy)
+  max_clips_per_day: 8              # across all sources; high-priority (GTA 6) sources go first
   transcribe_model: small.en        # speech-to-text model (tiny.en/base.en/small.en/medium.en)
   min_score: 6                      # 1-10; Claude's virality score needed to keep a moment
   # Clip sources. Each one feeds one channel (`account`). Turn one on with active: true.
@@ -191,7 +191,8 @@ clipping:
   campaigns:
     - id: gta6-mine                 # your own GTA 6 gameplay recordings (PS5/Xbox capture)
       name: "My GTA 6 gameplay"
-      active: false                 # turn on once GTA 6 is out and you have recordings
+      active: false                 # only if you buy GTA 6 and record gameplay later
+      priority: 9
       type: own_footage
       content: gameplay
       account: gta6
@@ -207,9 +208,10 @@ clipping:
       allow_profanity: false
       notes: "Funny glitches, crazy stunts, police chases, NPC reactions, map secrets, tips. No story spoilers."
 
-    - id: gta6-streamer             # a GTA 6 streamer's Content Rewards campaign (paid)
+    - id: gta6-streamer             # a GTA 6 streamer's clipping campaign (paid). Copy this block once per campaign.
       name: "GTA 6 streamer campaign"
-      active: false
+      active: false                 # set true after joining and filling in the campaign's requirements
+      priority: 10                  # highest = gets the daily clip budget first
       type: campaign
       content: speech
       account: gta6
