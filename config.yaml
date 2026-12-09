@@ -46,6 +46,57 @@ production:
 # ------------------------------------------------------------
 channels:
   main: {}
+  gta6:                               # Wanted Level: original GTA 6 news/facts videos (alongside the clips)
+    enabled: true
+    channel:
+      name: "Wanted Level"
+      niche: gta6_news
+      niche_description: >
+        Short, punchy GTA 6 videos made only from facts and original graphics: news explained, sales and
+        records by the numbers, how Rockstar and GTA Online make money, confirmed vs fake rumours,
+        hidden details and in-game prices reported by trusted outlets. No gameplay footage, trailers,
+        screenshots or Rockstar logos - stock video and our own charts only.
+      audience: "Gamers aged 16-34 worldwide (mostly US, UK, Canada, Australia, India) who follow GTA 6"
+      voice_and_pov: >
+        Hyped but trustworthy gaming-news narrator. Fast, casual English, gamer slang used lightly,
+        one surprising fact per video, always clear about what is confirmed vs rumoured.
+      youtube_category: "20"          # Gaming
+      research_sources: >
+        official Rockstar Newswire and Take-Two investor releases first, then reputable gaming outlets
+        (IGN, GameSpot, Eurogamer, PC Gamer, Polygon, VGC, The Verge, Bloomberg, Reuters)
+      trend_prompt: >
+        GTA 6 right now: Rockstar announcements, sales numbers and records, Take-Two earnings comments,
+        GTA Online plans, patches, community discoveries reported by gaming outlets, viral moments, prices.
+        Return 15 short bullet points, each with the surprising angle and a source URL.
+      idea_rules: >
+        Rules: each idea must be a surprising, checkable GTA 6 fact or story explained in 30-40 seconds;
+        vary topics (business, records, world/map facts, news, rumours checked); no major story spoilers;
+        no leaks of unreleased content; nothing defamatory about real people.
+      script_rules:
+        - "Never use game footage, trailers, screenshots, cover art or Rockstar/GTA logos. Stock queries must be generic (neon city night, police lights, sports car highway, palm trees sunset, gaming setup, game controller, money counting)."
+        - "Label rumours and leaks clearly as unconfirmed, and say who reported them. Prefer confirmed facts."
+        - "No major story spoilers. No graphic violence descriptions in the first sentence."
+        - "End with a call to action like 'Follow Wanted Level for daily GTA 6 chaos'."
+    production:
+      videos_per_day: 1
+      formats:
+        - by_the_numbers
+        - news_explained
+        - rumour_check
+        - rockstar_business
+        - world_facts
+        - price_check
+      format_guides:
+        by_the_numbers: "GTA 6 sales, records, budget or player counts made dramatic with 2-4 numbers on charts."
+        news_explained: "One fresh GTA 6 news story: what happened, why it matters to players, what's next."
+        rumour_check: "A popular GTA 6 rumour vs what is actually confirmed, with the source for each."
+        rockstar_business: "How Rockstar/Take-Two make money from GTA 6 and GTA Online, explained simply."
+        world_facts: "Surprising, sourced facts about GTA 6's world, map size or real-life inspirations."
+        price_check: "In-game prices or real-world costs (editions, GTA+ etc.) compared in a fun way."
+      avoid_same_company_days: 7      # don't cover the same GTA topic again within N days
+    visuals:
+      accent: "#FF3CAA"               # Wanted Level neon pink
+
   bollywood:
     enabled: true
     channel:

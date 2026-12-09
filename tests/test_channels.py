@@ -12,7 +12,11 @@ def test_channel_overlay():
         assert c.production.max_words == 115          # inherited from main
         assert c.visuals.font_bold == "Inter"         # inherited from main
     assert load_config().tts.google_voice.startswith("en-US")
-    assert original_channels() == ["main", "bollywood"]
+    assert original_channels() == ["main", "gta6", "bollywood"]
+    with use_channel("gta6"):
+        g = load_config()
+        assert g.channel.name == "Wanted Level" and "rumour_check" in g.production.formats
+        assert g.channel.youtube_category == "20"
 
 
 def test_rupee_units():

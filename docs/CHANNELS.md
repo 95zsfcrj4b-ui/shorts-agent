@@ -6,7 +6,7 @@ name, subscribers and monetization.
 
 | Account name in `config.yaml` | Channel | What it posts | Footage allowed |
 |---|---|---|---|
-| `gta6` ⭐ | **Wanted Level** (@WantedLevel-w1v), GTA 6 clips, main priority | Highlights from GTA 6 streamers, 3 a day | Paid GTA 6 clipping campaigns |
+| `gta6` ⭐ | **Wanted Level** (@WantedLevel-w1v), main priority | GTA 6 streamer clips **plus 1 original GTA 6 news/facts video a day**; 3 posts a day in total | Campaigns, streamers who said yes, and the agent's own graphics |
 | `main` | Business Breakdowns | Original faceless explainers, 1 a day | Agent-made only |
 | `bollywood` | **Bollywood Box Office** | Original box-office and money breakdowns, 1 a day | Agent-made only. Interview clips later, only with permission |
 | `streams` | e.g. "<Streamer> Clips" | Streamer highlights | Paid clipping campaigns (Content Rewards) |
@@ -68,6 +68,16 @@ ads on that. It also reminds you to check this in Telegram.
 real prize. A channel with 1,000 subscribers and 10 million Shorts views in 90 days can join the YouTube
 Partner Program. Rockstar's policy is written for non-commercial fan videos, so ad income from GTA clips is a
 grey area. Many channels do it, but it's Rockstar's call.
+
+## Wanted Level original videos (GTA 6 news and facts)
+
+Every morning the agent makes one original GTA 6 video: sales and records by the numbers, news
+explained, rumour vs confirmed, how Rockstar makes money, world facts and price checks. It uses web
+research with sources, an AI voice, generic stock video (neon cities, police lights, sports cars) and its
+own pink-accent charts. **No game footage, trailers, screenshots or logos**, so there's no copyright risk and
+the videos can earn ads. Rumours are always labelled as unconfirmed.
+
+Make one now: `.venv/bin/python main.py produce --channel gta6 --count 1`
 
 ## Streamer clips channel
 
