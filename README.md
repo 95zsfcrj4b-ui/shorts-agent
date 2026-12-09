@@ -9,6 +9,8 @@ you approve it.
 **Channels:** Business Breakdowns and Bollywood Box Office (original videos, 1 a day each), plus streamer clips. See
 **[docs/CHANNELS.md](docs/CHANNELS.md)**. Instagram is switched off for now and can be turned back on in `config.yaml`.
 
+**New here? Start with [docs/QUICKSTART.md](docs/QUICKSTART.md)** (one command after you have your keys).
+
 Publishing setup: see **[docs/PHASE3_SETUP.md](docs/PHASE3_SETUP.md)**.
 
 ## What happens every day

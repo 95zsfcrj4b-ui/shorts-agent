@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Shorts Agent command line.
 
+  python main.py setup               # guided setup: paste keys, connect Telegram automatically
   python main.py check               # check keys and tools are set up
   python main.py ideas               # top up the idea backlog
   python main.py produce             # make today's videos (videos_per_day from config.yaml)
@@ -87,6 +88,12 @@ def cmd_check(_args) -> int:
 def _channels(args) -> list[str]:
     from agent.config import original_channels
     return [args.channel] if getattr(args, "channel", None) else original_channels()
+
+
+def cmd_setup(_args) -> int:
+    from agent.setup_wizard import run
+    run()
+    return 0
 
 
 def cmd_ideas(args) -> int:
@@ -192,6 +199,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Shorts Agent")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check").set_defaults(fn=cmd_check)
+    sub.add_parser("setup", help="guided setup: paste keys, connect Telegram").set_defaults(fn=cmd_setup)
     ip = sub.add_parser("ideas")
     ip.add_argument("--channel", help="only this channel (default: all)")
     ip.set_defaults(fn=cmd_ideas)
