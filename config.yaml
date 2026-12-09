@@ -123,6 +123,8 @@ publishing:
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 1, post_times: ["12:30", "19:30"]}
       instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30", "18:30"]}
     gta6:                             # GTA 6 clips channel - MAIN PRIORITY (GTA 6 streamer campaigns)
+      name: "Wanted Level"
+      handle: "@WantedLevel-w1v"
       youtube:   {enabled: true, mode: manual, privacy: public, posts_per_day: 3, post_times: ["11:00", "16:00", "21:00"]}
       instagram: {enabled: false, mode: api, posts_per_day: 1, post_times: ["11:30"]}
     streams:                          # streamer clips channel (Content Rewards campaigns)

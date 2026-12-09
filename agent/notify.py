@@ -90,9 +90,12 @@ def send_manual_post(post_id: int, platform: str, account: str, video: Path, met
     """Posting reminder with the video and ready-to-copy text, for platforms in manual mode."""
     yt, ig = meta["youtube"], meta["instagram"]
     where = "YouTube (Shorts)" if platform == "youtube" else "Instagram (Reels)"
-    head = f"⏰ Time to post {meta['video_id']} on {where} - account '{account}'"
+    from .config import load_config
+    acct = load_config().publishing.accounts.get(account) or {}
+    label = " ".join(x for x in (acct.get("name"), acct.get("handle")) if x) or account
+    head = f"⏰ Time to post {meta['video_id']} on {where} - {label}"
     if platform == "youtube":
-        steps = ("Save the video, open the YouTube app on the right channel, tap + then 'Upload a video'. "
+        steps = (f"Save the video, open the YouTube app and switch to {label}, tap + then 'Upload a video'. "
                  "Paste the title and description below.")
         if yt.get("contains_synthetic_media"):
             steps += " Under 'Altered content' choose YES (AI voice)."

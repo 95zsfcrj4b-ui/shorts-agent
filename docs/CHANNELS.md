@@ -6,7 +6,7 @@ name, subscribers and monetization.
 
 | Account name in `config.yaml` | Channel | What it posts | Footage allowed |
 |---|---|---|---|
-| `gta6` ⭐ | **GTA 6 clips (main priority)** | Highlights from GTA 6 streamers, 3 a day | Paid GTA 6 clipping campaigns |
+| `gta6` ⭐ | **Wanted Level** (@WantedLevel-w1v), GTA 6 clips, main priority | Highlights from GTA 6 streamers, 3 a day | Paid GTA 6 clipping campaigns |
 | `main` | Business Breakdowns | Original faceless explainers, 1 a day | Agent-made only |
 | `bollywood` | **Bollywood Box Office** | Original box-office and money breakdowns, 1 a day | Agent-made only. Interview clips later, only with permission |
 | `streams` | e.g. "<Streamer> Clips" | Streamer highlights | Paid clipping campaigns (Content Rewards) |
