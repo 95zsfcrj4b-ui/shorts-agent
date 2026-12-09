@@ -235,6 +235,28 @@ clipping:
       submit_window_minutes: 30
       notes: "GTA 6 roleplay / gameplay stream. Avoid gore in the first 7 seconds."
 
+    - id: gta6-permission           # a GTA 6 streamer who said YES to you directly (no campaign)
+      name: "GTA 6 streamer (direct permission)"
+      active: false
+      priority: 10
+      type: licensed
+      permission_note: ""           # REQUIRED, e.g. "Discord DM from <streamer> on 2026-12-10: yes, Shorts + monetize OK"
+      content: speech
+      account: gta6
+      platforms: [youtube]
+      streamer: "StreamerName"
+      min_seconds: 15
+      max_seconds: 50
+      layout: split
+      facecam_box: [0.0, 0.0, 0.25, 0.25]
+      caption_y: 700
+      category_id: "20"
+      tags: ["GTA 6", "GTA VI", "GTA 6 funny moments", "streamer clips"]
+      credit: ""                    # e.g. "Full streams: twitch.tv/<name> - clipped with permission"
+      disclosure: ""
+      allow_profanity: false
+      notes: "GTA 6 stream. Funny reactions, chases, fails, clutch escapes. No gore in the first 7 seconds."
+
     - id: example-streamer          # any other streamer campaign you join
       name: "Example Streamer clipping campaign"
       active: false                 # set true once you've joined the campaign and filled this in
